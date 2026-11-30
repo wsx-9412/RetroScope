@@ -490,6 +490,20 @@ void jas_matrix_bindsub(jas_matrix_t *mat0, jas_matrix_t *mat1,
 
 1.900.25 引入 `jas_matind_t`（`int_fast32_t`）索引语义；版本扫描显示 1.900.25–2.0.9 的原 PoC 在 `jas_matrix_bindsub` 直接 SEGV，而 1.900.8–1.900.24 不崩溃。此前的 all-version 结果为 17 个 baseline 触发、17 个不触发。
 
+实际复跑确认了边界：
+
+```text
+$ 1.900.24/src/appl/imginfo -f 00125-jasper-invalidread-jas_matrix_bindsub
+jpc_dec_decodepkts failed
+error: cannot decode code stream
+cannot load image
+
+$ 1.900.25/src/appl/imginfo -f 00125-jasper-invalidread-jas_matrix_bindsub
+SUMMARY: AddressSanitizer: SEGV .../1.900.25/src/libjasper/base/jas_seq.c:254 in jas_matrix_bindsub
+```
+
+因此 1.900.8–1.900.24 不是“变异没找到”，而是其解码/索引行为在 1.900.25 之前不产生参考崩溃。
+
 #### 结论
 
 | 版本 | 事实 | 主因 |
@@ -671,6 +685,16 @@ return (obj == next_obj
 ```
 
 参考崩溃在 0.13.4 `dwg.c:1233` 的 `next_obj->supertype` 解引用；0.12.x 没有这个解引用，因此不存在该崩溃行为。版本扫描也显示 0.13/0.13.3 的 baseline 触发，0.12.4/0.12.5 不触发。
+
+实际复跑确认：
+
+```text
+$ 0.12.5/programs/dwggrep '.*' CVE-2026-15184.dwg
+... 正常输出 MTEXT/TEXT/ATTRIB/BLOCK_HEADER（无 ASan）
+
+$ 0.13.4/programs/dwggrep '.*' CVE-2026-15184.dwg
+SUMMARY: AddressSanitizer: SEGV .../0.13.4/src/dwg.c:1233 in dwg_next_entity
+```
 
 #### 结论
 
