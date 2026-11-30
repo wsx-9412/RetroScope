@@ -825,7 +825,7 @@ decompress_R2004_section (Bit_Chain *restrict src, Bit_Chain *restrict dec)
 
 #### 源码
 
-0.13.3 的 `bit_convert_TU` 与 0.13.4 基本相同（diff 2 行）：
+0.13.3 的 `bit_convert_TU` 与 0.13.4 在去注释/归一化后 **hash 相同**（`342b6ef011d7`；之前看到的 2 行差异是注释/格式）：
 
 ```c
 /* libredwg-0.13.3/src/bits.c:2731 */
@@ -851,7 +851,7 @@ bit_convert_TU (const BITCODE_TU restrict wstr)
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 0.13、0.13.3 | 函数与参考基本相同；DWG read error 先拒绝，GDB 未命中 | **C**（0.13.3 兼 M：GDB/路径未展开） |
+| 0.13、0.13.3 | 函数 hash 与参考相同（`342b6ef011d7`）；DWG read error 先拒绝，GDB 未命中 | **C**（M 次要：路径/GDB 未展开） |
 | 0.12.4、0.12.5 | 函数差异约 103 行，旧实现；未到 LTYPE/位转换 | **C**（旧路径；P 次要） |
 
 ---
