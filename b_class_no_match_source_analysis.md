@@ -197,6 +197,16 @@ TIFFFillStrip(TIFF* tif, uint32 strip)
 - `3.9.3/3.9.4`：GDB `fork_not_reached`。
 - `3.9.5/3.9.6`：GDB 定位到 `tif_dirread.c:1646`，但 target 流程在 `TIFFFillStrip` 之前失败。
 - r3 日志：`Reference CRASH: heap-buffer-overflow in TIFFFillStrip (tif_read.c:523)`；target `no crash`。
+- 实际复跑 target 3.9.5：
+
+```text
+$ tiff-versions/tiff-3.9.5/tools/tiffcp \
+    in/libtiff/asarubbo/00074-libtiff-heapoverflow-TIFFFillStrip /tmp/out.tif
+...
+MissingRequired: ...: TIFF directory is missing required "TileOffsets" field.
+```
+
+4.0.7 同输入则继续执行到 `TIFFFillStrip` 路径。3.9.5 的 `MissingRequired: TileOffsets` 直接证明它在 `TIFFFillStrip` 之前被目录/tag 门禁拒绝。
 
 #### 逐版本结论
 
