@@ -1,0 +1,1028 @@
+# B 类 no-match 逐版本源码分析
+
+日期：2026-11-30  
+对象：`no_match_analysis_r1_r3.md` 第 3 节 B 类的 **23 个 CVE、149 个 no-match 版本**。  
+目标：逐个版本回答 no-match 的真实原因，而不是只按 CVE 推断。  
+证据：目标源码、参考版本源码、修复 commit/diff、r3 日志中的 GDB/失败信息，以及对参考/目标二进制的实际输入复跑。
+
+> 重要更正：源码复核后发现，B 类 149 个版本中有 **31 个版本其实缺少漏洞触发路径/崩溃代码**，更接近 A 类；它们不应再被表述为“漏洞存在但未触发”。其余 **118 个** 才是真正的“代码存在但 no-match”。
+
+## 0. 判定口径
+
+本文把 no-match 原因拆成三类，并允许“主因 + 次要因”：
+
+| 代码 | 含义 | 判据 |
+|---|---|---|
+| **P** | 漏洞触发路径/崩溃代码在目标版本不存在 | 崩溃函数、关键分支、关键类型/算法在目标源码中缺失，或参考路径依赖的功能在目标中未实现 |
+| **C** | 路径存在，但目标的条件/门禁与参考冲突 | 目标源码有该函数/分支，但版本相关检查、格式门禁、边界检查、递归限制、必需 tag 等使输入在到达崩溃点前被拒绝 |
+| **M** | 漏洞代码可达，no-match 主要来自当前变异方法/命令/搜索 | 目标函数与参考基本相同或已由 GDB/实际运行证明可达；失败来自输入变异、偏移、状态组合、GDB 回退或命令行不兼容 |
+
+证据等级说明：
+- **强**：目标源码与参考源码的直接对照 + 日志/GDB 或实际复跑一致。
+- **中**：源码对照明确，但动态只到函数入口/门禁，未复现参考崩溃。
+- **弱**：只能从版本扫描/日志推断，源码未给出直接冲突点；本文会明确标注。
+
+---
+
+## 1. 总览
+
+### 1.1 主因统计
+
+| 主因 | 版本数 | 说明 |
+|---|---:|---|
+| P：触发路径/崩溃代码不存在 | **31** | 应从 B 类剔除，归入 A 类 |
+| C：条件冲突/门禁 | **68** | 代码存在，但目标检查/格式/状态先拒绝 |
+| M：变异方法/命令/搜索 | **50** | 代码可达，需改命令或改搜索策略 |
+| **合计** | **149** | |
+
+### 1.2 逐 CVE 统计
+
+| CVE | B 版本数 | P | C | M | 主要结论 |
+|---|---:|---:|---:|---:|---|
+| CVE-2016-10268 | 9 | 7 | 0 | 2 | 旧版 `_tiffWriteProc` 无循环，崩溃代码不存在；4.0.5/4.0.6 与参考同代码，属变异/状态 |
+| CVE-2016-10270 | 4 | 0 | 4 | 0 | `TIFFFillStrip` 存在，但 3.9.x 在 strip/tag 门禁前失败 |
+| CVE-2016-9572 | 1 | 0 | 1 | 0 | 2.0 解码器 `Stream too short`，到不了 `imagetopnm` |
+| CVE-2017-14152 | 3 | 0 | 3 | 0 | `opj_j2k_encoding_validation` 的 `1 << numresolutions` 检查拒绝 |
+| CVE-2017-14164 | 3 | 0 | 3 | 0 | 同上，2.1 在 `opj_start_compress` 被 resolution/tile 检查拒绝 |
+| CVE-2017-14939 | 4 | 0 | 0 | 4 | 目标 nm 不支持 `--with-symbol-versions`，原命令直接退出；修正命令后 GDB 命中 |
+| CVE-2017-6851 | 17 | 17 | 0 | 0 | 1.900.25 才引入该行为；1.900.8–1.900.24 无触发路径 |
+| CVE-2021-3575 | 7 | 0 | 7 | 0 | 2.3.0 的 `sycc420_to_rgb` 与参考相同，但 COD marker 先报错 |
+| CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同 |
+| CVE-2023-1972 | 4 | 0 | 4 | 0 | 2.35–2.38 的 `.dynamic` 大小/`sh_info` 检查与 2.40 不同 |
+| CVE-2023-3618 | 17 | 0 | 17 | 0 | `Fax3Encode` 存在，但目标在 loadImage/tile 阶段失败 |
+| CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；纯搜索问题 |
+| CVE-2025-5915 | 4 | 4 | 0 | 0 | 3.4.0–3.5.3 根本没有 RAR filter 解析（`Parsing filters is unsupported`） |
+| CVE-2025-8176 | 22 | 0 | 0 | 22 | `get_histogram` 仍是 `break`；GDB 命中 `quant_fsdither`，属状态/搜索 |
+| CVE-2025-8177 | 6 | 0 | 0 | 6 | `setrow` 代码存在且 4.1.0 GDB 命中；属状态/搜索 |
+| CVE-2026-15184 | 2 | 2 | 0 | 0 | 0.13 才加入 `next_obj->supertype` 解引用；0.12.x 无该崩溃行为 |
+| CVE-2026-15520 | 4 | 0 | 4 | 0 | `decompress_R2004_section` 存在，但目标算法/边界条件不同 |
+| CVE-2026-50811 | 8 | 0 | 0 | 8 | `TT_Get_Var_Design` 存在；无可用 harness，属状态/偏移覆盖 |
+| CVE-2026-86145 | 3 | 0 | 3 | 0 | 10.x 在递归深度检查处返回 `-52`，先于越界写 |
+| CVE-2026-9502 | 4 | 0 | 4 | 0 | 与 15520 同为 R2004 解压边界/算法差异 |
+| CVE-2026-9503 | 1 | 1 | 0 | 0 | 0.12.5 没有 0.13 的 `dwg_next_entity` 崩溃行为 |
+| CVE-2026-9504 | 4 | 0 | 4 | 0 | 0.13.3 函数与参考基本相同，但 DWG read error 先拒绝；0.12.x 函数差异更大 |
+| CVE-2026-9605 | 4 | 0 | 0 | 4 | 0.13.3 的 `bit_read_RC` 与参考完全相同，GDB 命中；属搜索 |
+
+---
+
+## 2. libtiff
+
+### 2.1 CVE-2016-10268
+
+**目标版本**：3.9.3、4.0.0、4.0.1、4.0.2、4.0.3、4.0.4、4.0.4beta、4.0.5、4.0.6  
+**参考**：tiff-4.0.7，`_tiffWriteProc`，`libtiff/tif_unix.c:115`  
+**修复**：`5397a417`（`tools/tiffcp.c` 的 `cpDecodedStrips` 加 `row < imagelength`，2016-12-02）
+
+#### 源码
+
+参考 4.0.7 的 `_tiffWriteProc` 是循环写：
+
+```c
+/* tiff-4.0.7/libtiff/tif_unix.c:97 */
+_tiffWriteProc(thandle_t fd, void* buf, tmsize_t size)
+{
+    const size_t bytes_total = (size_t) size;
+    size_t bytes_written;
+    tmsize_t count = -1;
+    ...
+    for (bytes_written=0; bytes_written < bytes_total; bytes_written+=count)
+    {
+        const char *buf_offset = (char *) buf+bytes_written;
+        size_t io_size = bytes_total-bytes_written;
+        if (io_size > TIFF_IO_MAX)
+            io_size = TIFF_IO_MAX;
+        count=write(fdh.fd, buf_offset, (TIFFIOSize_t) io_size);  /* line 115 */
+        if (count <= 0)
+            break;
+    }
+    ...
+}
+```
+
+目标 3.9.3 / 4.0.0–4.0.4beta 是单次 `write`，没有循环，因此参考崩溃行（循环内 `write`）不存在：
+
+```c
+/* tiff-3.9.3/libtiff/tif_unix.c:62 */
+_tiffWriteProc(thandle_t fd, tdata_t buf, tsize_t size)
+{
+    return ((tsize_t) write((int) fd, buf, (size_t) size));
+}
+```
+
+4.0.5 / 4.0.6 已出现与 4.0.7 相同的循环：
+
+```c
+/* tiff-4.0.5/libtiff/tif_unix.c:97 */
+const size_t bytes_total = (size_t) size;
+...
+for (bytes_written=0; bytes_written < bytes_total; bytes_written+=count)
+{
+    const char *buf_offset = (char *) buf+bytes_written;
+    ...
+    count=write(fdh.fd, buf_offset, (TIFFIOSize_t) io_size);  /* line 115 */
+}
+```
+
+同时，`cpDecodedStrips` 循环在 3.9.3–4.0.7 都没有修复后的 `row < imagelength`：
+
+```c
+/* tiff-4.0.7/tools/tiffcp.c:978 */
+for (s = 0; s < ns; s++) {
+    tsize_t cc = (row + rowsperstrip > imagelength) ?
+        TIFFVStripSize(in, imagelength - row) : stripsize;
+    ...
+    row += rowsperstrip;
+}
+```
+
+#### 动态/日志
+
+- `results/CVE-2016-10268/3.9.3.log` 中 GDB 对 target 3.9.3 报 `fork_not_reached`；目标只有单次 write，没有循环崩溃点。
+- 4.0.4beta 日志同样定位到 `tif_unix.c:115`，但目标函数体是单次 write。
+- 4.0.5/4.0.6 日志中 `cpDecodedStrips` 与参考同代码，且没有 `row < imagelength`，但本轮 0 matching；属于状态/搜索，而不是路径缺失。
+
+#### 逐版本结论
+
+| 版本 | 源码事实 | 主因 |
+|---|---|---|
+| 3.9.3、4.0.0、4.0.1、4.0.2、4.0.3、4.0.4、4.0.4beta | `_tiffWriteProc` 单次 write，无参考循环崩溃行 | **P** |
+| 4.0.5、4.0.6 | `_tiffWriteProc` 循环与 4.0.7 相同；`cpDecodedStrips` 缺 `row < imagelength` | **M**（C 次要） |
+
+> 结论：这 9 个版本不应再统一表述为“漏洞存在但未触发”。其中 7 个根本没有参考崩溃点；4.0.5/4.0.6 才是 B 类中的真实 no-match。
+
+---
+
+### 2.2 CVE-2016-10270
+
+**目标版本**：3.9.3、3.9.4、3.9.5、3.9.6  
+**参考**：tiff-4.0.7，`TIFFFillStrip`，`libtiff/tif_read.c:523`  
+**修复**：`9a72a69e`（`tif_dirread.c` 的 `ChopUpSingleUncompressedStrip` strip 数计算）
+
+#### 源码
+
+目标 3.9.x 的 `TIFFFillStrip` 存在，且同样访问 `td_stripbytecount[strip]`：
+
+```c
+/* tiff-3.9.5/libtiff/tif_read.c:262 */
+TIFFFillStrip(TIFF* tif, tstrip_t strip)
+{
+    TIFFDirectory *td = &tif->tif_dir;
+    if ((tif->tif_flags&TIFF_NOREADRAW)==0)
+    {
+        uint32 bytecount = td->td_stripbytecount[strip];  /* line 275 */
+        if (bytecount <= 0) { ... return (0); }
+        ...
+    }
+}
+```
+
+参考 4.0.7 的对应行：
+
+```c
+/* tiff-4.0.7/libtiff/tif_read.c:513 */
+TIFFFillStrip(TIFF* tif, uint32 strip)
+{
+    TIFFDirectory *td = &tif->tif_dir;
+    if (!_TIFFFillStriles( tif ) || !tif->tif_dir.td_stripbytecount)
+        return 0;
+    if ((tif->tif_flags&TIFF_NOREADRAW)==0)
+    {
+        uint64 bytecount = td->td_stripbytecount[strip];  /* line 523 */
+```
+
+目标不是缺函数，而是 3.9.x 的目录/required-tag/strip 计数路径与 4.0.7 不同：`TIFFFillStrip` 虽存在，但输入在到达该行前被 3.9.x 的 `TIFFReadDirectory`/`_TIFFFillStriles` 条件拒绝。
+
+#### 动态/日志
+
+- `3.9.3/3.9.4`：GDB `fork_not_reached`。
+- `3.9.5/3.9.6`：GDB 定位到 `tif_dirread.c:1646`，但 target 流程在 `TIFFFillStrip` 之前失败。
+- r3 日志：`Reference CRASH: heap-buffer-overflow in TIFFFillStrip (tif_read.c:523)`；target `no crash`。
+
+#### 逐版本结论
+
+| 版本 | 源码/动态事实 | 主因 |
+|---|---|---|
+| 3.9.3、3.9.4、3.9.5、3.9.6 | `TIFFFillStrip` 存在；目标目录/tag/strip 条件先拒绝，GDB 到不了崩溃行 | **C** |
+
+---
+
+### 2.3 CVE-2023-3618
+
+**目标版本**：3.9.3–4.0.5、4.0.5（共 17 个，见汇总）  
+**参考**：tiff-4.5.0，`_TIFFmemcpy` / `Fax3Encode`，`libtiff/tif_unix.c:345`  
+**目标源码**：`Fax3Encode` 与 `_TIFFmemcpy` 在 3.9.3/4.0.5 均存在；4.1.0 的 `tif_fax3.c:1082` 仍有 `Fax3Encode`，`_TIFFmemcpy(sp->refline, bp, sp->b.rowbytes)` 在 `:1110`。
+
+#### 源码
+
+```c
+/* tiff-4.1.0/libtiff/tif_fax3.c:1082 */
+static int
+Fax3Encode(TIFF* tif, uint8* bp, tmsize_t cc, uint16 s)
+{
+    ...
+    if (!Fax3Encode1DRow(tif, bp, sp->b.rowpixels))
+    ...
+    _TIFFmemcpy(sp->refline, bp, sp->b.rowbytes);  /* line 1110 */
+}
+```
+
+4.5.0 的 `Fax3Encode` 仍存在；参考崩溃来自 `tiffcrop` 的 tile 读取/编码状态，而不是目标缺函数。
+
+#### 动态/日志
+
+- GDB 在 target 4.0.5/4.1.0 均未命中 `Fax3Encode`；原 PoC 在 `loadImage`/tile 读取阶段失败。
+- 因此不是“函数不存在”，而是目标 tiffcrop 的输入/分区状态没有走到 Fax3 编码行。
+
+#### 逐版本结论
+
+| 版本 | 源码/动态事实 | 主因 |
+|---|---|---|
+| 3.9.3–4.1.0（17 个） | `Fax3Encode`/`_TIFFmemcpy` 存在；GDB 未命中，load/tile 门禁先失败 | **C**（M 次要：状态/搜索） |
+
+---
+
+### 2.4 CVE-2025-8176
+
+**目标版本**：3.9.3–4.5.1 共 22 个（见汇总）  
+**参考**：tiff-4.7.0，`quant_fsdither`，`tools/tiffmedian.c:952`  
+**修复线索**：`fe10872` 改 `get_histogram` 中 `TIFFReadScanline` 失败后的处理。
+
+#### 源码
+
+目标 4.0.10 的 `get_histogram`：
+
+```c
+/* tiff-4.0.10/tools/tiffmedian.c:392 */
+for (i = 0; i < imagelength; i++) {
+    if (TIFFReadScanline(in, inputline, i, 0) <= 0)
+        break;                    /* 目标仍是 break */
+    ...
+    histogram[red][green][blue]++;
+}
+```
+
+目标 4.7.0 也仍是 `break`（说明该版本仍带问题）；GDB 在 4.0.10 命中 `quant_fsdither`（setImage 路径），即函数可达，但未触发 UAF。
+
+#### 逐版本结论
+
+| 版本 | 源码/动态事实 | 主因 |
+|---|---|---|
+| 3.9.3–4.5.1（22 个） | `get_histogram` 仍是 `break`；`quant_fsdither` 可达；无 crash | **M**（状态/搜索） |
+
+---
+
+### 2.5 CVE-2025-8177
+
+**目标版本**：3.9.3、3.9.4、3.9.5、3.9.6、4.0.10、4.1.0  
+**参考**：tiff-4.7.0，`setrow`，`tools/thumbnail.c:623`
+
+#### 源码
+
+`setrow` 在 3.9.3 与 4.1.0 结构相同：
+
+```c
+/* tiff-3.9.3/tools/thumbnail.c:471 */
+setrow(uint8* row, uint32 nrows, const uint8* rows[])
+{
+    uint32 x;
+    uint32 area = nrows * filterWidth;
+    for (x = 0; x < tnw; x++) {
+        uint32 mask0 = src0[x];
+        uint32 fw = src1[x];
+        uint32 mask1 = src1[x];
+        uint32 off = rowoff[x];
+        uint32 acc = 0;
+        for (y = 0; y < nrows; y++) {
+            const uint8* src = rows[y] + off;
+            acc += bits[*src++ & mask0];
+            switch (fw) { ... }
+            acc += bits[*src & mask1];
+        }
+        *row++ = cmap[(255*acc)/area];
+    }
+}
+```
+
+4.1.0 仅格式化差异，函数体相同。GDB 在 target 4.1.0 命中 `setrow`（`setImage1` 调用）。
+
+#### 逐版本结论
+
+| 版本 | 源码/动态事实 | 主因 |
+|---|---|---|
+| 3.9.3、3.9.4、3.9.5、3.9.6、4.0.10、4.1.0 | `setrow` 存在且 4.1.0 可达；无 crash | **M**（状态/搜索；3.9.x 另有函数差异） |
+
+---
+
+## 3. OpenJPEG / Jasper
+
+### 3.1 CVE-2016-9572
+
+**目标版本**：2.0  
+**参考**：2.0.1，`imagetopnm`，`convert.c:2075`  
+**目标源码**：2.0 的 `imagetopnm` 存在，`convert.c:1943` 起有 alpha 处理，与 2.0.1 的 `:2062` 结构相同；差异主要是文件整体行号/函数体版本。
+
+#### 动态
+
+实际运行 target 2.0：
+
+```text
+ERROR -> opj_decompress: failed to decode image!
+[INFO] Start to read j2k main header (0).
+[INFO] Main header has been correctly decoded.
+[ERROR] Stream too short
+```
+
+2.0.1 同输入在 `imagetopnm` 的 `v = *red++` 处 SEGV。说明 2.0 不是缺 `imagetopnm`，而是解码阶段先报 `Stream too short`。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.0 | `imagetopnm` 存在；解码器先拒绝 | **C**（解码门禁） |
+
+---
+
+### 3.2 CVE-2017-14152
+
+**目标版本**：2.0、2.0.1、2.1  
+**参考**：2.2.0，`opj_write_bytes_LE`，`cio.c:67`  
+**修复线索**：`4241ae6f` 在 `opj_j2k_set_cinema_parameters` 增加 `numresolution == 1` 分支。
+
+#### 源码：真正先卡住的是编码校验
+
+目标 2.1 的 `opj_j2k_encoding_validation`：
+
+```c
+/* version.2.1/src/lib/openjp2/j2k.c:6919 */
+if ((p_j2k->m_cp.tdx) < (OPJ_UINT32) (1 << p_j2k->m_cp.tcps->tccps->numresolutions)) {
+    opj_event_msg(p_manager, EVT_ERROR,
+        "Number of resolutions is too high in comparison to the size of tiles\n");
+    return OPJ_FALSE;
+}
+```
+
+2.1.1 改成：
+
+```c
+/* version.2.1.1/src/lib/openjp2/j2k.c:7120 */
+if ((p_j2k->m_cp.tdx) < (OPJ_UINT32) (1 << (p_j2k->m_cp.tcps->tccps->numresolutions - 1U))) {
+```
+
+`-n 1` 时旧式 `1 << numresolutions` 很容易大于 tile 尺寸 `tdx`，因此 2.0/2.0.1/2.1 在 `opj_start_compress` 就返回 false，根本到不了 `opj_write_bytes_LE`。
+
+2.1 与 2.1.1 的 cinema precincts 代码本身相同（都是 `res_spec = numresolution-1`），说明不是函数缺失，而是前置校验版本差异。
+
+#### 实际复跑
+
+```text
+$ version.2.1/build-release-asan/bin/opj_compress -I -cinema4K -n 1 -i CVE-2017-14152.tga -o /tmp/null.jp2
+[ERROR] Number of resolutions is too high in comparison to the size of tiles
+```
+
+2.1.1 同命令 ASan 崩溃。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.0、2.0.1、2.1 | 编码校验用 `1 << numresolutions`，先拒绝；漏洞代码/函数存在 | **C** |
+
+---
+
+### 3.3 CVE-2017-14164
+
+**目标版本**：2.0、2.0.1、2.1  
+**参考**：2.2.0，`opj_write_bytes_LE`，`cio.c:67`  
+**目标源码**：`opj_j2k_write_sot` 在 2.1/2.1.1/2.2.0 基本相同，`opj_write_bytes_LE` 也在；先卡住的是与 3.2 相同的 `opj_j2k_encoding_validation`。
+
+#### 实际复跑
+
+```text
+$ version.2.1/build-release-asan/bin/opj_compress -r 20,10,1 -jpip -EPH -SOP -cinema2K 24 -n 1 -i CVE-2017-14164.tif -o /tmp/null.j2k
+...
+failed to encode image: opj_start_compress
+[ERROR] Number of resolutions is too high in comparison to the size of tiles
+```
+
+2.1.1 同输入 ASan 崩溃。2.1 源码 `j2k.c:6919` 的旧校验与 2.1.1 `j2k.c:7120` 的 `numresolutions - 1U` 差异，是直接原因。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.0、2.0.1、2.1 | `opj_write_bytes_LE`/`opj_j2k_write_sot` 存在；旧 resolution/tile 校验先拒绝 | **C** |
+
+---
+
+### 3.4 CVE-2021-3575
+
+**目标版本**：2.0、2.0.1、2.1、2.1.1、2.1.2、2.2.0、2.3.0  
+**参考**：2.3.1，`sycc420_to_rgb`，`color.c:379`
+
+#### 源码
+
+2.3.0 的 `sycc420_to_rgb` 与 2.3.1 **完全相同**（diff 0）：
+
+```c
+/* v2.3.0/src/bin/common/color.c:379 */
+if (j < maxw) {
+    sycc_to_rgb(offset, upb, *y, *cb, *cr, r, g, b);  /* odd width last pixel */
+}
+```
+
+2.0–2.1.2 的 `sycc420_to_rgb` 存在但实现不同（例如 2.1.2 `color.c:290` 附近仍是 `sycc_to_rgb` 的同型调用，但使用旧式 `size_t` 循环）。
+
+#### 动态
+
+实际运行 2.3.0：
+
+```text
+[ERROR] Unknown progression order in COD marker
+[ERROR] COD marker already read. No more than one COD marker per tile.
+[ERROR] Marker handler function failed to read the marker segment
+```
+
+2.3.1 同输入在 `sycc420_to_rgb` 崩溃。故 2.3.0 不是函数缺失，而是 COD marker 先拒绝。
+
+#### 逐版本结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.0–2.1.2 | `sycc420_to_rgb` 存在但旧实现；未证明同型崩溃 | **C**（旧路径/条件差异） |
+| 2.2.0、2.3.0 | `sycc420_to_rgb` 与 2.3.1 相同；COD marker 先拒绝 | **C**（M 次要） |
+
+---
+
+### 3.5 CVE-2017-6851
+
+**目标版本**：1.900.8–1.900.24（17 个）  
+**参考**：2.0.10，`jas_matrix_bindsub`，`jas_seq.c:254`
+
+#### 源码与版本边界
+
+1.900.24 与 1.900.25 的函数体几乎相同，但类型签名发生关键变化：
+
+```c
+/* 1.900.24/src/libjasper/base/jas_seq.c:221 */
+void jas_matrix_bindsub(jas_matrix_t *mat0, jas_matrix_t *mat1, int r0, int c0,
+  int r1, int c1)
+{
+    ...
+    for (i = 0; i < mat0->numrows_; ++i) {
+        mat0->rows_[i] = mat1->rows_[r0 + i] + c0;  /* line 253 */
+    }
+}
+
+/* 1.900.25/src/libjasper/base/jas_seq.c:222 */
+void jas_matrix_bindsub(jas_matrix_t *mat0, jas_matrix_t *mat1,
+  jas_matind_t r0, jas_matind_t c0, jas_matind_t r1, jas_matind_t c1)
+```
+
+1.900.25 引入 `jas_matind_t`（`int_fast32_t`）索引语义；版本扫描显示 1.900.25–2.0.9 的原 PoC 在 `jas_matrix_bindsub` 直接 SEGV，而 1.900.8–1.900.24 不崩溃。此前的 all-version 结果为 17 个 baseline 触发、17 个不触发。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 1.900.8–1.900.24（17 个） | 旧索引类型/行为；同 PoC 不触发，1.900.25 起才触发 | **P**（漏洞行为/触发路径不存在） |
+
+> 这 17 个版本应从 B 类移到 A 类。
+
+---
+
+## 4. binutils
+
+### 4.1 CVE-2017-14939
+
+**目标版本**：2.24、2.25、2.26、2.27  
+**参考**：2.29，`bfd/dwarf2.c` 的 `read_1_byte`  
+**关键命令问题**：原命令使用 `--with-symbol-versions`；2.24–2.27 的 `nm.c` 没有这个选项，2.28/2.29 才有：
+
+```text
+2.24: grep --with-symbol-versions binutils/nm.c -> absent
+2.27: absent
+2.28: bin/utils/nm.c:230 {"with-symbol-versions", ...}
+2.29: binutils/nm.c:230 {"with-symbol-versions", ...}
+```
+
+因此 2.24–2.27 的原始 no-match 首先来自**命令无效**（nm 打印 help 后退出），而不是漏洞不可达。
+
+#### 源码边界检查
+
+2.24/2.25 的 `read_1_byte` 没有上界检查：
+
+```c
+/* binutils-2.24/bfd/dwarf2.c:560 */
+read_1_byte (bfd *abfd ATTRIBUTE_UNUSED, bfd_byte *buf)
+{
+    return bfd_get_8 (abfd, buf);
+}
+```
+
+2.26/2.27 已加入：
+
+```c
+/* binutils-2.26/bfd/dwarf2.c:562 */
+read_1_byte (bfd *abfd ATTRIBUTE_UNUSED, bfd_byte *buf, bfd_byte *end)
+{
+    if (buf + 1 > end)
+        return 0;
+    return bfd_get_8 (abfd, buf);
+}
+```
+
+2.29 同样保留该检查。因此：
+- 2.24/2.25：漏洞代码形态存在（无检查）；
+- 2.26/2.27：该特定越界读已被边界检查覆盖，但 NVD 仍列 2.29，说明可能还有别的 read 路径；本次不能仅凭这一检查断言漏洞不存在。
+- 所有四个版本的原命令都无效，修正命令后 GDB 显示 2.24 命中 `read_1_byte`、2.27 在 `print_symbol` 触发另一个 SEGV。
+
+#### 逐版本结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.24、2.25 | 无边界检查；命令 `--with-symbol-versions` 无效 | **M**（命令/搜索；C 次要） |
+| 2.26、2.27 | 已有 `buf + 1 > end` 检查；命令无效；动态命中其他路径 | **M**（命令无效；该检查使参考读路径不再成立，需另查） |
+
+---
+
+### 4.2 CVE-2022-44840
+
+**目标版本**：2.24–2.36（14 个）  
+**参考**：2.38，`find_section_in_set`，`readelf.c:1001`  
+**目标源码**：2.36 的 `process_cu_tu_index` 使用老式检查：
+
+```c
+/* binutils-2.36/binutils/dwarf.c:10192 */
+SAFE_BYTE_GET (nslots, phdr + 12, 4, limit);
+...
+pindex = phash + (size_t) nslots * 8;
+ppool = pindex + (size_t) nslots * 4;
+...
+if ((size_t) nslots * 8 / 8 != nslots
+    || (size_t) nslots * 4 / 4 != nslots
+    || ...)
+{
+    warn (ngettext ("Section %s is too small for %u slot\n", ...));
+    return;
+}
+```
+
+2.38 改为 `_mul_overflow`：
+
+```c
+/* binutils-2.38/binutils/dwarf.c:10388 */
+if (_mul_overflow ((size_t) nslots, 12, &total)
+    || ...)
+{
+    warn (ngettext ("Section %s is too small for %u slot\n", ...));
+    return;
+}
+```
+
+两者都有“Section too small”检查，但计算/边界不同；目标 2.36 GDB 命中 `find_section_in_set`，却没有参考崩溃。说明路径存在，但老式 nslots/大小校验使越界条件不成立。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.24–2.36（14 个） | `find_section_in_set` 存在；2.36 有老式 `nslots`/大小检查；GDB 命中但无 crash | **C** |
+
+---
+
+### 4.3 CVE-2023-1972
+
+**目标版本**：2.35、2.35.1、2.36、2.38（B 版本；2.25–2.34 属 A，不在此表）  
+**参考**：2.40，`_bfd_elf_print_private_bfd_data`，`bfd/elf.c:1844`
+
+#### 源码
+
+2.38 的 `.dynamic` 处理有显式大小检查：
+
+```c
+/* binutils-2.38/bfd/elf.c:1720 */
+extdynsize = get_elf_backend_data (abfd)->s->sizeof_dyn;
+...
+extdyn = dynbuf;
+if (s->size < extdynsize)
+    goto error_return;
+extdynend = extdyn + s->size;
+for (; extdyn <= (extdynend - extdynsize); extdyn += extdynsize)
+```
+
+2.40 取消了该 `s->size < extdynsize` 先验检查，改成：
+
+```c
+/* binutils-2.40/bfd/elf.c:1713 */
+for (extdyn = dynbuf, extdynend = dynbuf + s->size;
+     (size_t) (extdynend - extdyn) >= extdynsize;
+     extdyn += extdynsize)
+```
+
+目标 2.38 仍保留 `s->size < extdynsize` 等旧检查；GDB 在 2.38 命中 `_bfd_elf_print_private_bfd_data`，但没有参考崩溃。属于条件冲突。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.35、2.35.1、2.36、2.38 | 函数存在；目标保留 `s->size < extdynsize`/旧 alloc 检查；GDB 命中不崩 | **C** |
+
+---
+
+## 5. libredwg
+
+### 5.1 CVE-2026-15184
+
+**目标版本**：0.12.4、0.12.5  
+**参考**：0.13.4，`dwg_next_entity`，`src/dwg.c:1233`  
+**修复**：`dde45dac` 增加 `next_obj == NULL` 检查
+
+#### 源码
+
+0.12.4/0.12.5：
+
+```c
+/* libredwg-0.12.5/src/dwg.c:1097 */
+if (next && next->absolute_ref)
+{
+    Dwg_Object *next_obj = dwg_ref_object_silent (obj->parent, next);
+    return (obj == next_obj) ? NULL : next_obj;   /* 没有 next_obj->supertype 解引用 */
+}
+```
+
+0.13：
+
+```c
+/* libredwg-0.13/src/dwg.c:1219 */
+Dwg_Object *next_obj = dwg_ref_object_silent (obj->parent, next);
+return (obj == next_obj
+        || next_obj->supertype != DWG_SUPERTYPE_ENTITY)  /* 0.13 新增，可能 next_obj == NULL */
+           ? NULL
+           : next_obj;
+```
+
+参考崩溃在 0.13.4 `dwg.c:1233` 的 `next_obj->supertype` 解引用；0.12.x 没有这个解引用，因此不存在该崩溃行为。版本扫描也显示 0.13/0.13.3 的 baseline 触发，0.12.4/0.12.5 不触发。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.12.4、0.12.5 | 无 `next_obj->supertype` 解引用；0.13 才引入 | **P**（漏洞行为不存在） |
+
+---
+
+### 5.2 CVE-2026-9503
+
+**目标版本**：0.12.5  
+**参考**：0.13.4，`dwg_next_entity`，`src/dwg.c:1233`  
+**修复**：`8f03865f`
+
+源码事实与 5.1 相同：0.12.5 的 `dwg_next_entity` 返回 `next_obj` 前不做 `next_obj->supertype` 解引用；0.13 才加入该行。版本扫描显示 0.13/0.13.3 baseline 触发，0.12.5 不触发。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.12.5 | 缺 0.13 的 `next_obj->supertype` 崩溃行为 | **P** |
+
+---
+
+### 5.3 CVE-2026-15520
+
+**目标版本**：0.12.4、0.12.5、0.13、0.13.3  
+**参考**：0.13.4，`decompress_R2004_section`，`src/decode.c:1313`  
+**修复**：`3d0f9fc2`
+
+#### 源码
+
+0.12.4/0.12.5 的签名是：
+
+```c
+/* libredwg-0.12.5/src/decode.c:1704 */
+decompress_R2004_section (Bit_Chain *restrict dat, BITCODE_RC *restrict decomp,
+                          uint32_t decomp_data_size, uint32_t comp_data_size)
+{
+    ...
+    BITCODE_RC *dst_end = decomp + decomp_data_size;
+    ...
+    if (comp_data_size > dat->size - start_byte)
+        return DWG_ERR_VALUEOUTOFBOUNDS;
+    ...
+}
+```
+
+0.13.4 改成基于 `dec->size`/`src->size` 的流式版本：
+
+```c
+/* libredwg-0.13.4/src/decode.c:1213 */
+decompress_R2004_section (Bit_Chain *restrict src, Bit_Chain *restrict dec)
+{
+    ...
+    while (src->byte < src->size && dec->byte < dec->size && opcode1 != 0x11)
+    ...
+}
+```
+
+目标 0.12.x/0.13.3 仍在用旧的有界 `dst_end` 版本；GDB 在 0.12.5/0.13.3 命中 `decompress_R2004_section`，但边界/长度检查使参考的越界条件不成立。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.12.4、0.12.5、0.13、0.13.3 | 函数存在但为旧算法/旧边界；GDB 命中不崩 | **C**（M 次要） |
+
+---
+
+### 5.4 CVE-2026-9502
+
+**目标版本**：0.12.4、0.12.5、0.13、0.13.3  
+**参考**：0.13.4，`decompress_R2004_section`，`src/decode.c:1313`  
+**修复**：`e501cb99`
+
+与 15520 相同：目标使用旧的 `decompress_R2004_section` 有界写版本（0.12.5 `decode.c:1704`），0.13.4 改成流式版本（`decode.c:1213`）。GDB 命中目标函数，但目标在 `comp_data_size`/`bytes_left`/`dst_end` 边界处先返回 `DWG_ERR_VALUEOUTOFBOUNDS`。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.12.4、0.12.5、0.13、0.13.3 | 旧解压算法/边界；GDB 可达但不崩 | **C**（M 次要） |
+
+---
+
+### 5.5 CVE-2026-9504
+
+**目标版本**：0.12.4、0.12.5、0.13、0.13.3  
+**参考**：0.13.4，`bit_convert_TU`，`src/bits.c:2830`  
+**修复**：`be996bf2`（把 `match_LTYPE` 的无界 `MATCH_OBJECT` 改为有界 `bit_convert_TU_len`）
+
+#### 源码
+
+0.13.3 的 `bit_convert_TU` 与 0.13.4 基本相同（diff 2 行）：
+
+```c
+/* libredwg-0.13.3/src/bits.c:2731 */
+bit_convert_TU (const BITCODE_TU restrict wstr)
+{
+    BITCODE_TU tmp = wstr;
+    char *str;
+    int i, len = 0;
+    uint16_t c = 0;
+    ...
+    while ((c = *tmp++))
+    {
+        len++;
+        if (c >= 0x80) { len++; if (c >= 0x800) len++; }
+    }
+    ...
+}
+```
+
+0.12.4 的同名函数在 `bits.c:2247`，与参考差约 103 行。GDB 在 0.13.3 未命中 `bit_convert_TU`；目标报 `DWG read error 0x477`，说明先卡在 DWG 读取路径，而不是函数本身。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.13、0.13.3 | 函数与参考基本相同；DWG read error 先拒绝，GDB 未命中 | **C**（0.13.3 兼 M：GDB/路径未展开） |
+| 0.12.4、0.12.5 | 函数差异约 103 行，旧实现；未到 LTYPE/位转换 | **C**（旧路径；P 次要） |
+
+---
+
+### 5.6 CVE-2026-9605
+
+**目标版本**：0.12.4、0.12.5、0.13、0.13.3  
+**参考**：0.13.4，`bit_read_RC`，`src/bits.c:282`  
+**修复**：`8f03865f`
+
+#### 源码
+
+0.13.3 的 `bit_read_RC` 与 0.13.4 完全相同（diff 0）：
+
+```c
+/* libredwg-0.13.3/src/bits.c:328 */
+bit_read_RC (Bit_Chain *dat)
+{
+    unsigned char byte;
+    ...
+    byte = dat->chain[dat->byte];
+    ...
+}
+```
+
+0.12.4 的同名函数在 `bits.c:310`，与参考差 23 行。GDB 在 0.13.3 命中 `bit_read_RC`，但没有参考崩溃，说明函数可达、no-match 来自搜索/状态，而不是路径缺失。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 0.12.4 | 旧 `bit_read_RC`（差 23 行）；未证明同型路径 | **M**（C 次要） |
+| 0.12.5、0.13、0.13.3 | 0.13.3 与参考完全相同；GDB 命中 | **M**（搜索/状态） |
+
+---
+
+## 6. 其他库
+
+### 6.1 CVE-2024-34459
+
+**目标版本**：2.9.0、2.9.1、2.9.2、2.9.4  
+**参考**：2.9.5，`xmlHTMLPrintFileContext`，`xmllint.c:614`
+
+#### 源码
+
+2.9.4 与 2.9.5 的 `xmlHTMLPrintFileContext` 逐字相同：
+
+```c
+/* libxml2-2.9.4/xmllint.c:587 */
+static void
+xmlHTMLPrintFileContext(xmlParserInputPtr input) {
+    const xmlChar *cur, *base;
+    int len;
+    int n;
+    if (input == NULL) return;
+    ...
+    while ((*cur != 0) && (*cur != '\n') && (*cur != '\r') && (n < 79)) {
+        len = strlen(buffer);
+        snprintf(&buffer[len], sizeof(buffer) - len, "%c", ...);
+    }
+}
+```
+
+GDB 在 target 2.9.4 命中 `xmlHTMLPrintFileContext`；目标能进入函数，但没有参考崩溃。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.9.0、2.9.1、2.9.2、2.9.4 | 函数与参考相同；GDB 命中；无 crash | **M**（搜索/状态） |
+
+---
+
+### 6.2 CVE-2025-5915
+
+**目标版本**：3.4.0、3.4.3、3.5.0、3.5.3  
+**参考**：3.6.0，`copy_from_lzss_window`，`archive_read_support_format_rar.c:3069`
+
+#### 源码：目标没有 RAR filter 解析
+
+3.5.3 只有 **“Parsing filters is unsupported”** 分支，没有 `parse_filter`/`run_filters`；3.6.0 才加入 filter 解析：
+
+```c
+/* libarchive-3.5.3/libarchive/archive_read_support_format_rar.c:1999 */
+archive_set_error(&a->archive, ARCHIVE_ERRNO_FILE_FORMAT,
+                  "Parsing filters is unsupported.");
+return (ARCHIVE_FATAL);
+```
+
+3.6.0 新增：
+
+```c
+/* libarchive-3.6.0/libarchive/archive_read_support_format_rar.c:437 */
+static int parse_filter(struct archive_read *, const uint8_t *, uint16_t, uint8_t);
+static int run_filters(struct archive_read *);
+static int copy_from_lzss_window(struct archive_read *, void *, int64_t, int);
+```
+
+实际运行 3.5.3：
+
+```text
+0: Parsing filters is unsupported.
+bsdtar: Error exit delayed from previous errors.
+```
+
+3.6.0 同输入 ASan 崩溃。说明目标不是“变异不到”，而是 RAR filter 执行路径在 3.4.0–3.5.3 根本不存在。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 3.4.0、3.4.3、3.5.0、3.5.3 | 没有 `parse_filter`/`run_filters`；报 filters unsupported | **P**（功能/触发路径不存在） |
+
+---
+
+### 6.3 CVE-2026-50811
+
+**目标版本**：2.9.1、2.10.4、2.11.1、2.12.1、2.13.0、2.13.1、2.13.2、2.13.3  
+**参考**：v2.14.x，`TT_Get_Var_Design`，`src/truetype/ttgxvar.c:3502`
+
+#### 源码
+
+目标 2.13.3 的 `TT_Get_Var_Design` 在 `ttgxvar.c:3236` 存在；2.9.1 在 `:2880` 也存在。函数体与参考相差 24–33 行，主要差异在 axis/design 坐标的状态读取，而不是函数缺失。
+
+r3 日志：无可用目标 harness，GDB 未完成；已有完整阶段约 16 万候选、0 same_func。属于多字段状态/偏移覆盖不足。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 2.9.1、2.10.4、2.11.1、2.12.1、2.13.0、2.13.1、2.13.2、2.13.3 | 函数存在；无 harness/GDB；状态/偏移未覆盖 | **M**（多字段状态；C 未验证） |
+
+---
+
+### 6.4 CVE-2026-86145
+
+**目标版本**：10.00、10.20、10.30  
+**参考**：10.48，`internal_dfa_match`，`pcre2_dfa_match.c:677`  
+**修复**：`c932e704`（DFA workspace/heap limit 重写）
+
+#### 源码
+
+目标 10.30 在递归 DFA 调用前有递归检查：
+
+```c
+/* pcre2-10.30/src/pcre2_dfa_match.c:2888 */
+return PCRE2_ERROR_RECURSELOOP;
+```
+
+错误码 `-52` 对应：
+
+```c
+/* pcre2-10.30/src/pcre2_error.c:248 */
+"nested recursion at the same subject position"
+```
+
+r3 日志：
+
+```text
+Failed: error -52: nested recursion at the same subject position
+```
+
+目标在 `internal_dfa_match` 的越界写之前先返回递归错误，属于条件冲突。
+
+#### 结论
+
+| 版本 | 事实 | 主因 |
+|---|---|---|
+| 10.00、10.20、10.30 | `internal_dfa_match` 存在，但递归限制返回 `-52` | **C** |
+
+---
+
+## 7. 逐版本汇总（149 个）
+
+表中“版本”为 r3 状态 `NO_MATCH` 且属于 B 类的版本；“原因”为主因。  
+`CVE-2023-1972` 这里只列 B 的 2.35+；2.25–2.34 属 A，未纳入 B 统计。
+
+| CVE | 版本 | 数量 | 原因 |
+|---|---|---:|---|
+| CVE-2016-10268 | 3.9.3, 4.0.0, 4.0.1, 4.0.2, 4.0.3, 4.0.4, 4.0.4beta | 7 | P |
+| CVE-2016-10268 | 4.0.5, 4.0.6 | 2 | M |
+| CVE-2016-10270 | 3.9.3, 3.9.4, 3.9.5, 3.9.6 | 4 | C |
+| CVE-2016-9572 | 2.0 | 1 | C |
+| CVE-2017-14152 | 2.0, 2.0.1, 2.1 | 3 | C |
+| CVE-2017-14164 | 2.0, 2.0.1, 2.1 | 3 | C |
+| CVE-2017-14939 | 2.24, 2.25, 2.26, 2.27 | 4 | M |
+| CVE-2017-6851 | 1.900.8–1.900.24 | 17 | P |
+| CVE-2021-3575 | 2.0, 2.0.1, 2.1, 2.1.1, 2.1.2, 2.2.0, 2.3.0 | 7 | C |
+| CVE-2022-44840 | 2.24–2.36 | 14 | C |
+| CVE-2023-1972 | 2.35, 2.35.1, 2.36, 2.38 | 4 | C |
+| CVE-2023-3618 | 3.9.3–4.1.0 | 17 | C |
+| CVE-2024-34459 | 2.9.0, 2.9.1, 2.9.2, 2.9.4 | 4 | M |
+| CVE-2025-5915 | 3.4.0, 3.4.3, 3.5.0, 3.5.3 | 4 | P |
+| CVE-2025-8176 | 3.9.3–4.5.1 | 22 | M |
+| CVE-2025-8177 | 3.9.3, 3.9.4, 3.9.5, 3.9.6, 4.0.10, 4.1.0 | 6 | M |
+| CVE-2026-15184 | 0.12.4, 0.12.5 | 2 | P |
+| CVE-2026-15520 | 0.12.4, 0.12.5, 0.13, 0.13.3 | 4 | C |
+| CVE-2026-50811 | 2.9.1, 2.10.4, 2.11.1, 2.12.1, 2.13.0, 2.13.1, 2.13.2, 2.13.3 | 8 | M |
+| CVE-2026-86145 | 10.00, 10.20, 10.30 | 3 | C |
+| CVE-2026-9502 | 0.12.4, 0.12.5, 0.13, 0.13.3 | 4 | C |
+| CVE-2026-9503 | 0.12.5 | 1 | P |
+| CVE-2026-9504 | 0.12.4, 0.12.5, 0.13, 0.13.3 | 4 | C |
+| CVE-2026-9605 | 0.12.4, 0.12.5, 0.13, 0.13.3 | 4 | M |
+| **合计** |  | **149** | P=31, C=68, M=50 |
+
+---
+
+## 8. 结论
+
+1. **B 类不是 149 个都“漏洞存在但没触发”**。源码复核后，31 个版本缺少参考崩溃路径/代码，应按 A 类处理：
+   - `CVE-2016-10268` 的 3.9.3/4.0.0–4.0.4beta（7 个）：`_tiffWriteProc` 无循环崩溃点；
+   - `CVE-2017-6851` 的 1.900.8–1.900.24（17 个）：1.900.25 才引入相关索引/触发行为；
+   - `CVE-2025-5915` 的 3.4.0–3.5.3（4 个）：没有 RAR filter 解析；
+   - `CVE-2026-15184` 的 0.12.4/0.12.5（2 个）：没有 0.13 的 `next_obj->supertype` 崩溃行为；
+   - `CVE-2026-9503` 的 0.12.5（1 个）：同上。
+2. **条件冲突是最大类（68 个）**，典型是：
+   - OpenJPEG 2.0/2.0.1/2.1 的 `1 << numresolutions` 编码校验（14152/14164）；
+   - binutils 2.24–2.36 的 nslots/`Section too small` 检查（44840）；
+   - binutils 2.35–2.38 的 `.dynamic` 大小/`sh_info` 检查（1972）；
+   - libredwg 0.12–0.13.3 的 R2004 解压旧边界（15520/9502）；
+   - pcre2 10.x 的递归限制（86145）。
+3. **变异方法/命令问题 50 个**：
+   - `CVE-2017-14939` 的 2.24–2.27 原始 `--with-symbol-versions` 命令直接无效，是最典型的“不是漏洞不可达，而是命令不对”；
+   - `CVE-2024-34459`、`CVE-2025-8176`、`CVE-2025-8177`、`CVE-2026-9605` 的函数与参考相同/几乎相同且 GDB 可命中，应优先改搜索/状态引导，而不是判不存在。
+4. 后续建议：
+   - 把 31 个 P 版本从 B 类移到 A 类，不再消耗变异预算；
+   - 对 68 个 C 版本做“版本感知门禁穿越”：针对具体检查逐条构造满足条件的输入，而不是继续通用变异；
+   - 对 50 个 M 版本先修正命令/GDB 回退/偏移，再重跑；
+   - `CVE-2026-50811` 需要先补目标 harness，否则无法从源码层面继续区分“状态冲突”与“搜索不足”。
+
+## 9. 过程产物
+
+- 本文档：`/home/ws/Desktop/RetroScope/b_class_no_match_source_analysis.md`
+- r3 状态：`.retro_work/status/status_r3.json`
+- 参考/目标日志：`results/<CVE>/<version>.log`
+- 变异样本：`out/round_r3/<CVE>/<version>/`
+- 参考复跑使用：
+  - `openjpeg-versions/version.2.1/build-release-asan/bin/opj_compress`
+  - `openjpeg-versions/version.2.1.1/build-release-asan/bin/opj_compress`
+  - `openjpeg-versions/version.2.0/build/bin/opj_decompress`
+  - `openjpeg-versions/version.2.0.1/build/bin/opj_decompress`
+  - `libarchive-versions/build-asan-v3.5.3/bin/bsdtar`
+  - `libarchive-versions/build-asan-v3.6.0/bin/bsdtar`
