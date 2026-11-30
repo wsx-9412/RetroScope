@@ -712,6 +712,16 @@ SUMMARY: AddressSanitizer: SEGV .../0.13.4/src/dwg.c:1233 in dwg_next_entity
 
 源码事实与 5.1 相同：0.12.5 的 `dwg_next_entity` 返回 `next_obj` 前不做 `next_obj->supertype` 解引用；0.13 才加入该行。版本扫描显示 0.13/0.13.3 baseline 触发，0.12.5 不触发。
 
+实际复跑：
+
+```text
+$ 0.12.5/programs/dwg2SVG CVE-2026-9503.dwg
+MTEXT ignored ...（正常退出，无 ASan）
+
+$ 0.13.4/programs/dwg2SVG CVE-2026-9503.dwg
+SUMMARY: AddressSanitizer: SEGV .../0.13.4/src/dwg.c:1233 in dwg_next_entity
+```
+
 #### 结论
 
 | 版本 | 事实 | 主因 |
