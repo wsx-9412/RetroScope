@@ -615,13 +615,21 @@ if (_mul_overflow ((size_t) nslots, 12, &total)
 }
 ```
 
-两者都有“Section too small”检查，但计算/边界不同；目标 2.36 GDB 命中 `find_section_in_set`，却没有参考崩溃。说明路径存在，但老式 nslots/大小校验使越界条件不成立。
+逐版本源码检查发现这一组并不完全相同：
+
+| 版本 | `process_cu_tu_index` 关键事实 | 实际动态 |
+|---|---|---|
+| 2.24、2.25 | 没有 `SAFE_BYTE_GET`、没有 “Section ... too small for” 检查，使用裸 `byte_get(phdr+12,4)`；但 readelf 在进入 `.debug_names` 前先拒绝 ELF program header | 2.24：`Error: Unable to read in 0x2b2745 bytes of program headers`；2.25：`e_phentsize ... extends past end of file` |
+| 2.26–2.36 | 有 `SAFE_BYTE_GET(nslots,...)` 和 “Section ... is too small for N slots” 检查；2.38 改为 `_mul_overflow(nslots,12,&total)` | 2.36 输出 `Section is too small for 208 slots`；GDB 命中 `find_section_in_set` 但不崩 |
+
+因此 2.24/2.25 的主因是 **ELF header/program header 门禁**，2.26–2.36 的主因是 **nslots/大小检查**；两者都不是“函数不存在”。
 
 #### 结论
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 2.24–2.36（14 个） | `find_section_in_set` 存在；2.36 有老式 `nslots`/大小检查；GDB 命中但无 crash | **C** |
+| 2.24、2.25 | `process_cu_tu_index` 是裸 `byte_get`；但 readelf 先拒绝 program header | **C**（ELF header 门禁） |
+| 2.26–2.36 | `SAFE_BYTE_GET` + “Section too small” 检查；GDB 命中不崩 | **C**（nslots/大小检查） |
 
 ---
 
