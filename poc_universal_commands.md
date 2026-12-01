@@ -222,11 +222,13 @@ issue1276 (crash_file_1)、issue759 (62.crashes) 全版本不触发。
 
 ---
 
-## swftools（未复验：缺二进制）
+## swftools（按文档记录统计；未复验：缺二进制）
 
 `swftools-versions` 当前为失效软链（指向不存在的 `../swf-pilot/versions`），无法执行复验。
+按旧文档记录计入统计：6 个 CVE，每个触发 0.8.1/0.9.0/0.9.2 共 3 个版本；
+CVE×版本 18，去重版本 3。
 
-| CVE | 文档触发版本 | 命令 | 崩溃 |
+| CVE | 文档触发版本（计入统计） | 命令 | 崩溃 |
 |-----|--------------|------|------|
 | CVE-2021-42195 | 0.8.1, 0.9.0, 0.9.2 | `swftools-versions/v0.9.2/src/swfdump in/swftools/CVE-2021-42195.swf >/dev/null` | heap-buffer-overflow handleEditText/printf_common |
 | CVE-2021-42200 | 0.8.1, 0.9.0, 0.9.2 | `swftools-versions/v0.9.2/src/swfdump in/swftools/CVE-2021-42200.swf >/dev/null` | SEGV main (swfdump.c) |
@@ -239,8 +241,8 @@ issue1276 (crash_file_1)、issue759 (62.crashes) 全版本不触发。
 
 ## 汇总（实测）
 
-| 项目 | 实测通过条目数 | 触发版本数（去重，含发现版本） | CVE×版本 累计 |
-|------|----------------|--------------------------------|----------------|
+| 项目 | 统计条目数 | 触发版本数（去重，含发现版本） | CVE×版本 累计 |
+|------|------------|--------------------------------|----------------|
 | binutils（objdump/readelf + ld） | 42 | 22 | 200 |
 | libxml2 | 8 | 16 | 73 |
 | giflib | 3 | 9 | 19 |
@@ -248,9 +250,9 @@ issue1276 (crash_file_1)、issue759 (62.crashes) 全版本不触发。
 | openjpeg | 1 | 5 | 5 |
 | libtiff | 0 | 0 | 0 |
 | libarchive | 0 | 0 | 0 |
-| libming | 未复验 | — | — |
-| swftools | 未复验 | — | — |
-| **合计（已复验）** | **54** | **52** | **297** |
+| libming（文档记录） | 2 | 4 | 8 |
+| swftools（文档记录） | 6 | 3 | 18 |
+| **合计（实测 + 文档记录）** | **62** | **59** | **323** |
 
 分类统计（原始文档 95 个条目）：
 
