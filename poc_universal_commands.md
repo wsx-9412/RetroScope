@@ -7,8 +7,9 @@
 严格口径：只保留“发现版本之前的所有可执行旧版本都触发同一漏洞”的条目；
 发现版本本身也计入“实测同漏洞版本”。
 
-数据来源：`results/reverify_doc/results.json`、`results/reverify_missing/results.json`、
-`/tmp/opencode/reverify_supp.json`、`/tmp/opencode/reverify_4979x.json`。
+数据来源：`results/reverify_doc/results.json`、`results/reverify_doc/supp_results.json`、
+`results/reverify_doc/4979x_results.json`、`results/reverify_missing/results.json`、
+`results/reverify_doc/summary.txt`。
 
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
