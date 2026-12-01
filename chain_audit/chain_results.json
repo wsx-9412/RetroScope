@@ -11,7 +11,7 @@
    "TIFFFetchNormalTag": 36,
    "TIFFFillStrip": 2
   },
-  "crash": "heap-buffer-overflow on address 0x502000000238 at pc 0x7c9709da3c0f bp 0x7ffdd3bc46f0 sp 0x7ffdd3bc46e0",
+  "crash": "heap-buffer-overflow on address 0x502000000238 at pc 0x7647d0d41c0f bp 0x7ffe8613ce00 sp 0x7ffe8613cdf0",
   "log": "chain_audit/logs/CVE-2016-10270/4.0.7.log",
   "secs": 0.7
  },
@@ -86,7 +86,7 @@
    "find_section_in_set": 17,
    "process_cu_tu_index": 2
   },
-  "crash": "heap-buffer-overflow on address 0x51a000000bd8 at pc 0x629a805c35a8 bp 0x7ffdaceb28b0 sp 0x7ffdaceb28a0",
+  "crash": "heap-buffer-overflow on address 0x51a000000bd8 at pc 0x5fe6fa82b5a8 bp 0x7ffdd5880ea0 sp 0x7ffdd5880e90",
   "log": "chain_audit/logs/CVE-2022-44840/2.38.log",
   "secs": 0.3
  },
@@ -299,9 +299,9 @@
   "hits": {
    "_bfd_elf_print_private_bfd_data": 1
   },
-  "crash": "heap-buffer-overflow on address 0x52100000d900 at pc 0x5aa70e3d4341 bp 0x7ffd554b8b70 sp 0x7ffd554b8b60",
+  "crash": "heap-buffer-overflow on address 0x52100000d900 at pc 0x5bc055a5b341 bp 0x7ffcbfcf6d70 sp 0x7ffcbfcf6d60",
   "log": "chain_audit/logs/CVE-2023-1972/2.40.log",
-  "secs": 1.0
+  "secs": 0.8
  },
  {
   "cve": "CVE-2023-1972",
@@ -315,7 +315,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2023-1972/2.35.log",
-  "secs": 0.9
+  "secs": 0.7
  },
  {
   "cve": "CVE-2023-1972",
@@ -329,7 +329,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2023-1972/2.35.1.log",
-  "secs": 0.9
+  "secs": 0.7
  },
  {
   "cve": "CVE-2023-1972",
@@ -343,7 +343,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2023-1972/2.36.log",
-  "secs": 0.9
+  "secs": 0.7
  },
  {
   "cve": "CVE-2023-1972",
@@ -357,7 +357,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2023-1972/2.38.log",
-  "secs": 0.9
+  "secs": 0.7
  },
  {
   "cve": "CVE-2026-86145",
@@ -379,7 +379,7 @@
   "status": "CRASH",
   "bin": "pcre2-versions/pcre2-pcre2-10.00/pcre2test",
   "hits": {},
-  "crash": "global-buffer-overflow on address 0x578eb16426c0 at pc 0x7a1e39e5299f bp 0x7ffef7fec340 sp 0x7ffef7febae8",
+  "crash": "global-buffer-overflow on address 0x5d01391576c0 at pc 0x7981d1e5299f bp 0x7fff2a037080 sp 0x7fff2a036828",
   "log": "chain_audit/logs/CVE-2026-86145/10.00.log",
   "secs": 0.3
  },
@@ -390,7 +390,7 @@
   "status": "CRASH",
   "bin": "pcre2-versions/pcre2-pcre2-10.20/pcre2test",
   "hits": {},
-  "crash": "global-buffer-overflow on address 0x58b4ee126580 at pc 0x7be1a125299f bp 0x7ffdf7727910 sp 0x7ffdf77270b8",
+  "crash": "global-buffer-overflow on address 0x5eac50fe5580 at pc 0x75e3e0c5299f bp 0x7ffe1d738790 sp 0x7ffe1d737f38",
   "log": "chain_audit/logs/CVE-2026-86145/10.20.log",
   "secs": 0.3
  },
@@ -417,9 +417,9 @@
    "decompress_R2004_section": 9,
    "read_2004_compressed_section": 14
   },
-  "crash": "heap-buffer-overflow on address 0x52c00003f600 at pc 0x62edda77fb91 bp 0x7fff16cec230 sp 0x7fff16cec220",
+  "crash": "heap-buffer-overflow on address 0x52c00003f600 at pc 0x5e143f183b91 bp 0x7ffe267e6eb0 sp 0x7ffe267e6ea0",
   "log": "chain_audit/logs/CVE-2026-15520/0.13.4.log",
-  "secs": 0.5
+  "secs": 0.4
  },
  {
   "cve": "CVE-2026-15520",
@@ -461,7 +461,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-15520/0.13.log",
-  "secs": 0.4
+  "secs": 0.3
  },
  {
   "cve": "CVE-2026-15520",
@@ -475,7 +475,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-15520/0.13.3.log",
-  "secs": 0.4
+  "secs": 0.3
  },
  {
   "cve": "CVE-2026-9502",
@@ -487,7 +487,7 @@
    "decompress_R2004_section": 22,
    "read_2004_compressed_section": 14
   },
-  "crash": "heap-buffer-overflow on address 0x52c000047600 at pc 0x5c810635597e bp 0x7fff44a634f0 sp 0x7fff44a634e0",
+  "crash": "heap-buffer-overflow on address 0x52c000047600 at pc 0x5f8a789d997e bp 0x7ffe31397a70 sp 0x7ffe31397a60",
   "log": "chain_audit/logs/CVE-2026-9502/0.13.4.log",
   "secs": 0.5
  },
@@ -531,7 +531,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-9502/0.13.log",
-  "secs": 0.4
+  "secs": 0.3
  },
  {
   "cve": "CVE-2026-9502",
@@ -545,7 +545,7 @@
   },
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-9502/0.13.3.log",
-  "secs": 0.4
+  "secs": 0.3
  },
  {
   "cve": "CVE-2026-9504",
@@ -557,9 +557,9 @@
    "bit_convert_TU": 64,
    "match_LTYPE": 6
   },
-  "crash": "heap-buffer-overflow on address 0x516000003580 at pc 0x5af273cb4805 bp 0x7ffedbf090d0 sp 0x7ffedbf090c0",
+  "crash": "heap-buffer-overflow on address 0x516000003580 at pc 0x6342eef8f805 bp 0x7fffb4aec3e0 sp 0x7fffb4aec3d0",
   "log": "chain_audit/logs/CVE-2026-9504/6d6a339.log",
-  "secs": 0.4
+  "secs": 0.3
  },
  {
   "cve": "CVE-2026-9504",
@@ -570,7 +570,7 @@
   "hits": {},
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-9504/0.12.4.log",
-  "secs": 0.3
+  "secs": 0.2
  },
  {
   "cve": "CVE-2026-9504",
@@ -581,7 +581,7 @@
   "hits": {},
   "crash": "",
   "log": "chain_audit/logs/CVE-2026-9504/0.12.5.log",
-  "secs": 0.3
+  "secs": 0.2
  },
  {
   "cve": "CVE-2026-9504",
