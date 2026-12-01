@@ -118,9 +118,17 @@ ld 类: `binutils-versions/binutils-<ver>/build-asan-ld/ld/ld-new`
 | CVE-2026-91780 | 2.47 | 2.44, 2.45, 2.47 | `ld -o /dev/null in/<poc>` | SEGV elf_link_add_object_symbols |
 | CVE-2026-91781 | 2.47 | 2.44, 2.45, 2.47 | `ld -r -o /dev/null in/<poc>` | SEGV elf_x86_64_common_section_index |
 
-ld 实测不通过：CVE-2025-5244（仅 2.44，无更老 ld 版本）、CVE-2025-11414（2.44 同类型异点）、
-CVE-2025-11495（2.44/2.47 均不同）、CVE-2026-90801（2.44 同类型异点）、CVE-2026-90803（2.44 no_crash）、
-CVE-2026-90830（2.44/2.45 同类型异点）、CVE-2026-90831（2.44 no_crash）、CVE-2026-91782（仅 2.44，无更老 ld 版本）。
+### ld 类 — 宽松通过（仅最老 1 个版本不触发）
+
+| CVE | 发现版本 | 实测同漏洞版本（含发现版本） | 最老不触发版本 | 命令 | 实测崩溃 |
+|-----|----------|------------------------------|----------------|------|----------|
+| CVE-2026-90801 | 2.47 | 2.45, 2.47 | 2.44 | `ld --gc-sections -w in/<poc>` | heap-buffer-overflow cache_bwrite |
+| CVE-2026-90803 | 2.47 | 2.45, 2.47 | 2.44 | `ld -o /dev/null in/<poc>` | heap-buffer-overflow elf_x86_64_relocate_section |
+| CVE-2026-90831 | 2.47 | 2.45, 2.47 | 2.44 | `ld --version-exports-section symbol --shared -o /dev/null in/<poc>` | SEGV _bfd_elf_strtab_delref |
+
+ld 实测不通过：CVE-2025-5244（仅 2.44，无更老 ld 版本）、CVE-2025-11414（仅 2.44 且为同类型异点，无旧版本同漏洞）、
+CVE-2025-11495（仅 2.45 触发，2.44 no_crash）、CVE-2026-90830（2.44/2.45 均同类型异点，无旧版本同漏洞）、
+CVE-2026-91782（仅 2.44，无更老 ld 版本）。
 
 ---
 
