@@ -49,23 +49,17 @@ ld 类: `binutils-versions/binutils-<ver>/build-asan-ld/ld/ld-new`
 
 ### objdump/readelf — 2025-2026（部分版本 / SIGABRT，无 ASAN 报告）
 
-| CVE | 触发版本 | 命令 | 表现 |
-|-----|----------|------|------|
-| CVE-2025-11081 | 仅 2.45 | `objdump -S -D -x -s -Z -g -e -G -T -t -L -R --disassemble-zeroes --insn-width=32 --disassembler-color=extended in/CVE-2025-11081` | SEGV dump_dwarf_section |
-| CVE-2025-11839 | 2.42-2.45 | `objdump (同上多参数) in/CVE-2025-11839` | SIGABRT |
-| CVE-2025-69645 | 2.42-2.45 | `objdump --source-comment in/CVE-2025-69645` | SIGABRT |
-| CVE-2025-69652 | 2.42 (ASAN) / 2.45 (SIGABRT) | `readelf -w abbrev in/CVE-2025-69652` | SEGV read_bases |
+严格口径下无保留项。CVE-2025-11081（仅 2.45）、CVE-2025-11839、CVE-2025-69645
+（2.42 之前不触发）、CVE-2025-69652（触发区间有缺口）均不满足要求，见文末剔除清单。
 
 ### ld 类 2025-2026（ld-new）
 
 | CVE | 触发版本 | 命令 |
 |-----|----------|------|
-| CVE-2025-5244 | 2.44 | `ld --no-undefined --orphan-handling discard --gc-sections --no-print-gc-sections -w -r -d in/<poc>` |
 | CVE-2025-11412 | 2.44-2.45 | `ld --gc-sections --no-print-gc-sections -w in/<poc>` |
 | CVE-2025-11413 | 2.44-2.45 | `ld --gc-sections --no-print-gc-sections -w in/<poc>` |
 | CVE-2025-11414 | 2.44-2.45 | `ld --gc-sections --no-print-gc-sections -w in/<poc>` |
 | CVE-2025-11082 | 2.44-2.45 | `ld --gc-sections --no-print-gc-sections -w in/<poc>` |
-| CVE-2025-11495 | 2.45 | `ld --gc-sections --no-print-gc-sections -w in/<poc>` |
 | CVE-2025-11083 | 2.44-2.45 | `ld --version-exports-section symbol --shared in/<poc>` |
 | CVE-2025-11840 | 2.44-2.45 | `ld --version-exports-section symbol --shared in/<poc>` |
 | CVE-2025-11494 | 2.44-2.45 | `ld --version-exports-section symbol --shared in/<poc>` |
@@ -73,15 +67,15 @@ ld 类: `binutils-versions/binutils-<ver>/build-asan-ld/ld/ld-new`
 | CVE-2026-15003 | 2.44-2.45 | `ld --gc-sections -o /dev/null in/<poc>` |
 | CVE-2026-90801 | 2.44-2.47 | `ld --gc-sections -w in/<poc>` |
 | CVE-2026-90802 | 2.44-2.47 | `ld -o /dev/null in/<poc>` |
-| CVE-2026-90803 | 2.45, 2.47 | `ld -o /dev/null in/<poc>` |
 | CVE-2026-90828 | 2.44-2.47 | `ld -r -o /dev/null in/<poc>` |
 | CVE-2026-90829 | 2.44-2.47 | `ld -r -o /dev/null in/<poc>` |
 | CVE-2026-90830 | 2.44-2.47 | `ld --shared -z now -o /dev/null in/<poc>` |
-| CVE-2026-90831 | 2.45, 2.47 | `ld --version-exports-section symbol --shared -o /dev/null in/<poc>` |
 | CVE-2026-91779 | 2.44-2.47 | `ld -r -o /dev/null in/<poc>` |
 | CVE-2026-91780 | 2.44-2.47 | `ld -o /dev/null in/<poc>` |
 | CVE-2026-91781 | 2.44-2.47 | `ld -r -o /dev/null in/<poc>` |
-| CVE-2026-91782 | 2.44 | `ld -o /dev/null in/CVE-2026-91782`（不带 -r） |
+
+严格口径剔除：CVE-2025-5244（仅 2.44）、CVE-2025-11495（仅 2.45）、
+CVE-2026-90803 / CVE-2026-90831（2.44 不触发）、CVE-2026-91782（仅 2.44），见文末剔除清单。
 
 ---
 
