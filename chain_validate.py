@@ -16,9 +16,9 @@ TMP = Path("/tmp/opencode/chain_validate"); TMP.mkdir(parents=True, exist_ok=Tru
 # (cve, ref_version, ref_bin, [targets], target_bin_pattern, args, chain_functions, input)
 CASES = [
     dict(cve="CVE-2016-10270", ref="4.0.7",
-         ref_bin="tiff-versions/tiff-4.0.7/tools/tiffcp",
+         ref_bin="tiff-versions/tiff-4.0.7/tools/.libs/tiffcp",
          targets=["3.9.3","3.9.4","3.9.5","3.9.6"],
-         tgt_bin="tiff-versions/tiff-{v}/tools/tiffcp",
+         tgt_bin="tiff-versions/tiff-{v}/tools/.libs/tiffcp",
          args=["-i","{input}","/tmp/chain_out.tif"],
          chain=["TIFFClientOpen","TIFFReadDirectory","TIFFFetchNormalTag","TIFFFillStrip"],
          input="in/libtiff/asarubbo/00074-libtiff-heapoverflow-TIFFFillStrip"),
@@ -84,6 +84,9 @@ def run_case(case, ver, is_ref=False):
     cf = TMP / f"gdb_{os.getpid()}_{abs(hash((case['cve'],ver,is_ref)))%100000}.txt"
     cf.write_text(cmd)
     env = dict(os.environ)
+    if str(binp).endswith("/tools/.libs/tiffcp"):
+        ver = next((x for x in ["4.0.7"] + case["targets"] if f"tiff-{x}" in str(binp)), "")
+        env["LD_LIBRARY_PATH"] = f"{binp.parent}:{BASE}/tiff-versions/tiff-{ver}/libtiff/.libs"
     env["ASAN_OPTIONS"] = "detect_leaks=0:abort_on_error=1:symbolize=1:allocator_may_return_null=1"
     words = [str(a.replace("{input}", str(inp))) for a in case["args"]]
     t0=time.time()

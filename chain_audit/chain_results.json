@@ -3,55 +3,76 @@
   "cve": "CVE-2016-10270",
   "ver": "4.0.7",
   "role": "ref",
-  "status": "NO_CRASH",
-  "bin": "tiff-versions/tiff-4.0.7/tools/tiffcp",
-  "hits": {},
-  "crash": "",
+  "status": "CRASH",
+  "bin": "tiff-versions/tiff-4.0.7/tools/.libs/tiffcp",
+  "hits": {
+   "TIFFClientOpen": 2,
+   "TIFFReadDirectory": 2,
+   "TIFFFetchNormalTag": 36,
+   "TIFFFillStrip": 2
+  },
+  "crash": "heap-buffer-overflow on address 0x502000000238 at pc 0x7a62aeda3c0f bp 0x7ffcfe21fe20 sp 0x7ffcfe21fe10",
   "log": "chain_audit/logs/CVE-2016-10270/4.0.7.log",
-  "secs": 0.0
+  "secs": 0.8
  },
  {
   "cve": "CVE-2016-10270",
   "ver": "3.9.3",
   "role": "target",
   "status": "NO_CRASH",
-  "bin": "tiff-versions/tiff-3.9.3/tools/tiffcp",
-  "hits": {},
+  "bin": "tiff-versions/tiff-3.9.3/tools/.libs/tiffcp",
+  "hits": {
+   "TIFFClientOpen": 2,
+   "TIFFReadDirectory": 1,
+   "TIFFFetchNormalTag": 7
+  },
   "crash": "",
   "log": "chain_audit/logs/CVE-2016-10270/3.9.3.log",
-  "secs": 0.0
+  "secs": 0.3
  },
  {
   "cve": "CVE-2016-10270",
   "ver": "3.9.4",
   "role": "target",
   "status": "NO_CRASH",
-  "bin": "tiff-versions/tiff-3.9.4/tools/tiffcp",
-  "hits": {},
+  "bin": "tiff-versions/tiff-3.9.4/tools/.libs/tiffcp",
+  "hits": {
+   "TIFFClientOpen": 2,
+   "TIFFReadDirectory": 1,
+   "TIFFFetchNormalTag": 7
+  },
   "crash": "",
   "log": "chain_audit/logs/CVE-2016-10270/3.9.4.log",
-  "secs": 0.0
+  "secs": 0.3
  },
  {
   "cve": "CVE-2016-10270",
   "ver": "3.9.5",
   "role": "target",
   "status": "NO_CRASH",
-  "bin": "tiff-versions/tiff-3.9.5/tools/tiffcp",
-  "hits": {},
+  "bin": "tiff-versions/tiff-3.9.5/tools/.libs/tiffcp",
+  "hits": {
+   "TIFFClientOpen": 2,
+   "TIFFReadDirectory": 1,
+   "TIFFFetchNormalTag": 5
+  },
   "crash": "",
   "log": "chain_audit/logs/CVE-2016-10270/3.9.5.log",
-  "secs": 0.0
+  "secs": 0.2
  },
  {
   "cve": "CVE-2016-10270",
   "ver": "3.9.6",
   "role": "target",
   "status": "NO_CRASH",
-  "bin": "tiff-versions/tiff-3.9.6/tools/tiffcp",
-  "hits": {},
+  "bin": "tiff-versions/tiff-3.9.6/tools/.libs/tiffcp",
+  "hits": {
+   "TIFFClientOpen": 2,
+   "TIFFReadDirectory": 1,
+   "TIFFFetchNormalTag": 5
+  },
   "crash": "",
   "log": "chain_audit/logs/CVE-2016-10270/3.9.6.log",
-  "secs": 0.0
+  "secs": 0.2
  }
 ]
