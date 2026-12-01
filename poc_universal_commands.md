@@ -124,9 +124,12 @@ CVE-2026-90830（2.44/2.45 同类型异点）、CVE-2026-90831（2.44 no_crash�
 |-----|----------|------------------------------|------|----------|
 | CVE-2015-7555 | 5.1.1 | 4.1.6, 5.1.1 | `giffix in/CVE-2015-7555` | heap-buffer-overflow main |
 | CVE-2024-45993 | 5.2.1 | 4.1.6, 5.1.1, 5.1.2, 5.1.4, 5.1.7, 5.1.8, 5.1.9, 5.2.1, 5.2.2 | `gif2rgb -o /tmp/o in/CVE-2024-45993` | heap-buffer-overflow DumpScreen2RGB |
+| CVE-2026-26740 | 5.2.1 | 5.1.1, 5.1.2, 5.1.4, 5.1.7, 5.1.8, 5.1.9, 5.2.1, 5.2.2 | `giftool -d 1 < in/CVE-2026-26740` | heap-buffer-overflow EGifGCBToExtension |
 
-实测不通过：CVE-2026-26740。5.1.1-5.1.9 均触发同一 `EGifGCBToExtension` 溢出，
-但 4.1.6 无 `giftool` 可执行，无法按原命令验证；按严格口径暂不计入。
+CVE-2026-26740 说明：4.1.6 无 `giftool`，且其 `gif_lib.h`/`egif_lib.c` 中不存在
+`EGifGCBToExtension`/`GraphicsControlBlock`，即漏洞特性尚未引入，属于“不适用”而非“漏触发”。
+5.1.1-5.2.2 所有含 giftool 的版本均触发同一漏洞；5.1.7-5.1.9 原缺 giftool 二进制，
+复验时用同版本 libgif 编译补测（结果见 `results/reverify_doc/giflib_26740_manual.json`）。
 
 ---
 
