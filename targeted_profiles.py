@@ -35,18 +35,22 @@ def run(binp, args, timeout=6):
     except Exception as e:
         return 1, "", f"RUNERR {e}"
 
-def is_target_crash(stderr, fn):
+def is_target_crash(stderr, fn, required_kind=None):
     if "AddressSanitizer" not in stderr:
         return False, ""
-    # keep the top frame / any frame naming the target function
+    kind = ""
     for line in stderr.splitlines():
         if "ERROR: AddressSanitizer" in line:
             m = re.search(r"AddressSanitizer: ([^\n]+)", line)
             kind = m.group(1).strip() if m else "unknown"
+            break
+    if required_kind and required_kind not in kind:
+        return False, kind
+    # require the target function to appear in a stack frame
+    for line in stderr.splitlines():
         if re.match(r"\s*#\d+", line) and fn in line:
             return True, kind
-    # sometimes function is on #0 without exact formatting
-    return (fn in stderr and "AddressSanitizer" in stderr), "contains-fn"
+    return False, kind
 
 # ---------------- TIFF IFD helper ----------------
 def tiff_ifd_entries(data):
@@ -157,7 +161,7 @@ def profile_8177(workers, max_candidates):
             rc, so, se = run(binp, [*extra, str(seed), str(outp)], timeout=5)
             try: outp.unlink()
             except OSError: pass
-            ok, kind = is_target_crash(se, "setrow")
+            ok, kind = is_target_crash(se, "setrow", "global-buffer-overflow")
             if ok:
                 hit = outdir / "hits" / ver / name
                 hit.parent.mkdir(parents=True, exist_ok=True)
@@ -168,7 +172,8 @@ def profile_8177(workers, max_candidates):
         return None
     hits = []
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        for i, r in enumerate(cf.as_completed([ex.submit(one, c) for c in cands]), 1):
+        for i, fut in enumerate(cf.as_completed([ex.submit(one, c) for c in cands]), 1):
+            r = fut.result()
             if r:
                 hits.append(r)
             if i % 500 == 0: print(f"[8177] tested {i}/{len(cands)} hits={len(hits)}", flush=True)
@@ -185,7 +190,7 @@ def mutate_dwg(seed, idx):
         o = offs[idx % len(offs)]; v = [0,0xff,0x80][idx % 3]
         data[o] = v
     else:
-        r = random.Random(seed=idx ^ n)
+        r = random.Random(idx ^ n)
         for _ in range(1 + (idx % 3)):
             o = r.randrange(n); data[o] = r.randrange(256)
     return bytes(data)
@@ -206,8 +211,8 @@ def profile_9605(workers, max_candidates):
         cands.append((f"seed_{i}_{s.name}", s, []))
         data = s.read_bytes()
         # a bounded set of byte mutations per seed
-        for j in range(3):
-            m = mutate_dwg(data, i*7+j)
+        for j in range(8):
+            m = mutate_dwg(data, i*17+j)
             p = outdir / "cands" / f"{s.stem}_m{j}.dwg"
             p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(m)
             cands.append((p.name, p, []))
@@ -220,7 +225,7 @@ def profile_9605(workers, max_candidates):
             binp = dwg_bin(ver)
             if not binp.exists(): continue
             rc, so, se = run(binp, [str(seed)], timeout=4)
-            ok, kind = is_target_crash(se, "bit_read_RC")
+            ok, kind = is_target_crash(se, "bit_read_RC", "heap-buffer-overflow")
             if ok:
                 hit = outdir / "hits" / ver / name
                 hit.parent.mkdir(parents=True, exist_ok=True)
@@ -231,7 +236,8 @@ def profile_9605(workers, max_candidates):
         return None
     hits = []
     with cf.ThreadPoolExecutor(max_workers=workers) as ex:
-        for i, r in enumerate(cf.as_completed([ex.submit(one, c) for c in cands]), 1):
+        for i, fut in enumerate(cf.as_completed([ex.submit(one, c) for c in cands]), 1):
+            r = fut.result()
             if r: hits.append(r)
             if i % 200 == 0: print(f"[9605] tested {i}/{len(cands)} hits={len(hits)}", flush=True)
     print(f"[9605] DONE tested={len(cands)} hits={len(hits)}", flush=True)
