@@ -210,11 +210,12 @@ issue1276 (crash_file_1)、issue759 (62.crashes) 全版本不触发。
 
 ---
 
-## libming（未复验：缺二进制）
+## libming（按文档记录统计；未复验：缺二进制）
 
 `libming-versions` 当前为失效软链（指向不存在的 `../libming-pilot`），无法执行复验。
+按旧文档记录计入统计：2 个 CVE，每个触发 0.4.5-0.4.8 共 4 个版本；CVE×版本 8，去重版本 4。
 
-| CVE | 文档触发版本 | 命令 | 崩溃 |
+| CVE | 文档触发版本（计入统计） | 命令 | 崩溃 |
 |-----|--------------|------|------|
 | CVE-2018-8807 | 0.4.5-0.4.8 | `libming-versions/v0.4.8/util/swftophp in/libming/CVE-2018-8807.swf >/dev/null` | heap-use-after-free decompileCALLFUNCTION (decompile.c:2864) |
 | CVE-2017-11733 | 0.4.5-0.4.8 | `libming-versions/v0.4.8/util/swftophp in/libming/CVE-2017-11733.swf >/dev/null` | SEGV stackswap (decompile.c:629) |
