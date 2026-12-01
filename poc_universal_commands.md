@@ -86,15 +86,15 @@ CVE-2026-90803 / CVE-2026-90831（2.44 不触发）、CVE-2026-91782（仅 2.44�
 | CVE | 同漏洞版本 | 不触发版本 | 命令 | 崩溃 |
 |-----|-----------|-----------|------|------|
 | CVE-2015-8710 | 2.9.0-2.9.2 | 2.9.4+ | `./build/h8710_2.9.1 in/CVE-2015-8710` | heap-buffer-overflow htmlCurrentChar |
-| CVE-2016-3627 | 2.9.0, 2.9.2 (2.9.1 同类型异点) | 2.9.4+ | `xmllint --valid --recover in/CVE-2016-3627` | stack-overflow xmlStrndup |
 | CVE-2017-9047 | 2.9.0-2.9.4 | 2.9.5+ | `xmllint --valid in/CVE-2017-9047` | stack-buffer-overflow xmlSnprintfElementContent |
-| CVE-2017-9049 | 仅 2.9.4 | 其余全部 | `xmllint --memory --oldxml10 in/CVE-2017-9049` | heap-buffer-overflow xmlDictComputeFastKey |
 | CVE-2017-7376 | 2.9.0-2.9.4 | 2.9.5+ | `xmllint --xinclude in/CVE-2017-7376`（需先启动 `build/redir_server.py`） | heap-buffer-overflow snprintf (nanohttp) |
 | CVE-2024-56171 | 2.9.0-2.11.5 | 2.12.10+ | `xmllint --noout --schema <版本自带 test/schemas/bug322411_1.xsd> in/CVE-2024-56171` | heap-use-after-free xmlSchemaIDCFillNodeTables |
 | CVE-2025-27113 | 2.9.0-2.10.4 | 2.12.10+ | `xmllint --walker --pattern '/child::info/.' in/CVE-2025-27113` | SEGV xmlPatMatch |
 | CVE-2025-49794 | 2.9.14, 2.11.5, 2.13.6（全部） | — | `gcc -O1 -g -fsanitize=address -I<libxml2>/include in/CVE-2025-49794.c <libxml2>/.libs/libxml2.a -lz -lm -fsanitize=address -o /tmp/t && /tmp/t` | SEGV xmlSchematronFormatReport |
 | CVE-2025-49796 | 2.9.14, 2.11.5, 2.13.6（全部） | — | 同上，`in/CVE-2025-49796.c` | SEGV xmlSchematronFormatReport |
-| CVE-2024-25062 | 仅 2.11.5 | 2.12.10 | fuzz harness: `build/fuzz_main.c` + `build/schema_cve25062.c` + 版本 fuzz/fuzz.c，输入 `in/CVE-2024-25062` | heap-use-after-free xmlValidatePopElement |
+
+严格口径剔除：CVE-2016-3627（2.9.1 同类型异点）、CVE-2017-9049（仅 2.9.4）、
+CVE-2024-25062（仅 2.11.5），见文末剔除清单。
 
 ---
 
