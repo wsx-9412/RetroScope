@@ -1185,3 +1185,49 @@ Failed: error -52: nested recursion at the same subject position
 > **68 个版本被归入条件冲突类；其中 51 个有源码+至少一个代表版本的动态证据，17 个（CVE-2023-3618）目前只有源码/日志级证据，属于 provisional C/M。**
 
 这也是为什么 8177 的 targeted profile 会成功而旧 C 类没有：8177 的崩溃条件不是“分支门禁”，而是 `acc/area` 数值状态；仅靠 fork 点/源码标注 C 不能替代标签级构造。
+
+---
+
+## 12. 最终统计（2026-12-01，含 8177 targeted 结果）
+
+口径：B 类原 23 个 CVE、149 个版本。8177 的 4 个版本（3.9.3、3.9.4、4.0.10、4.1.0）已由 targeted profile 复现同型 `setrow`/`cmap` global 越界，转为 MATCH 证据，因此不再计入 no-match。
+
+最终 no-match：**145 个版本、23 个 CVE**（8177 仍有 3.9.5、3.9.6 两个版本未复现同型崩溃）。
+
+### 12.1 严格统计
+
+| 类别 | CVE 数 | 版本数 | 说明 |
+|---|---:|---:|---|
+| **漏洞不存在/特定路径不存在（P）** | 6 | 53 | 10268（7）、6851（17）、5915（4）、15184（2）、9503（1）、8176（22） |
+| **条件冲突（C，有真实动态证据）** | 11 | 51 | 见 12.2 证据表；不含仅源码推断的 3618 |
+| **变异方法/搜索问题（M）** | 7 | 41 | 10268（2，4.0.5/6）、14939（4）、34459（4）、8177（2）、50811（8）、9605（4）、3618（17） |
+| **合计** | **23（10268 跨 P/M）** | **145** | 6+11+7=24，去重 10268 后为 23 个 CVE |
+
+> 8176 判 P 的依据是：参考 4.7.0 的 UAF 依赖 `map_colortable` 的 `_TIFFfree(cell)`，目标 4.0.10/4.5.1 没有该 free；按参考 UAF 签名，目标不存在同一生命周期。若只按 NVD 文本而不看具体 UAF 生命周期，此项可暂标“待上游确认”。
+
+### 12.2 条件冲突 51 个版本的证据
+
+| CVE | 版本数 | 动态证据 | 类型 |
+|---|---:|---|---|
+| 10270 | 4 | 3.9.5 实际运行报 `MissingRequired: TileOffsets`；GDB/日志显示在 `TIFFFillStrip` 前被目录/tag 门禁拒绝 | 源码+实际运行 |
+| 9572 | 1 | 2.0 实际运行报 `Stream too short`，未到 `imagetopnm` | 源码+实际运行 |
+| 14152 | 3 | 2.1 实际运行报 `Number of resolutions is too high`；2.1.1 同命令崩溃；源码旧式 `1 << numresolutions` | 源码+实际运行 |
+| 14164 | 3 | 同上，2.1 的 `opj_start_compress` 先被 resolution/tile 校验拒绝 | 源码+实际运行 |
+| 3575 | 7 | 2.3.0 实际报 `Unknown progression order in COD marker`；源码/同函数对照 | 源码+实际运行（代表版本） |
+| 44840 | 14 | 2.24 实际 program header 错误；2.25 越界 header；2.36 实际报 `Section is too small for 208 slots`；GDB 命中不崩 | 源码+实际运行 |
+| 1972 | 4 | 源码 `s->size < extdynsize`/旧 alloc 检查；AFLGo 2.36 到目标行但无目标崩溃 | 源码+AFLGo/GDB |
+| 15520 | 4 | 源码旧 `decompress_R2004_section`；GDB 命中函数，AFLGo target HIT 但无 crash | 源码+GDB/AFLGo |
+| 86145 | 3 | 10.30 实际报 `error -52: nested recursion`；源码递归检查先于越界写 | 源码+实际运行 |
+| 9502 | 4 | 源码旧解压边界；AFLGo target HIT 但无 crash | 源码+AFLGo |
+| 9504 | 4 | 0.13.3 函数 hash 与参考相同；AFLGo target HIT，但崩溃在 NEAR 不是 target | 源码+AFLGo |
+| **合计** | **51** |  |  |
+
+### 12.3 不计入严格 C 的项
+
+- **CVE-2023-3618（17 个版本）**：只有“`Fax3Encode` 存在 + GDB 未命中”，没有 AFLGo campaign，也没有逐版本实际复现门禁；不能算已证实条件冲突，归入 **M（provisional）**。
+- 如果仍然沿用宽松口径，把 3618 算 C，则 C 为 **12 CVE / 68 版本**；严格证据口径为 **11 CVE / 51 版本**。
+
+### 12.4 与主文档 C 类 53 个版本的区别
+
+- 这里的 51/68 是 **B 类内部的 C 主因版本**；
+- 主文档 C 类是“存在性证据不足”的 7 个 CVE / 53 个版本，两者不是同一集合。
