@@ -24,31 +24,14 @@ ld 类: `binutils-versions/binutils-<ver>/build-asan-ld/ld/ld-new`
 | CVE | 同漏洞版本 | 修复版本 | 命令 | 崩溃 |
 |-----|-----------|----------|------|------|
 | CVE-2017-6965 | 2.24-2.27 | 2.29+ | `readelf -w in/CVE-2017-6965` | heap-buffer-overflow byte_put_little_endian |
-| CVE-2017-8392 | 2.25-2.27 (2.24 异类型) | 2.29+ | `objdump -S in/CVE-2017-8392` | heap-buffer-overflow bfd_getl32 |
 | CVE-2017-12448 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-12448` | heap-use-after-free bfd_cache_close |
 | CVE-2017-12450 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-12450` | heap-buffer-overflow alpha_vms_object_p |
 | CVE-2017-12451 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-12451` | stack-buffer-overflow _bfd_xcoff_read_ar_hdr |
 | CVE-2017-12453 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-12453` | heap-buffer-overflow _bfd_vms_slurp_eeom |
-| CVE-2017-12454 | 2.25-2.28 (2.24 同类型异点) | 2.30+ | `objdump -x in/CVE-2017-12454` | SEGV _bfd_vms_slurp_egsd |
-| CVE-2017-12455 | 2.25-2.28 (2.24 异类型) | 2.30+ | `objdump -x in/CVE-2017-12455` | heap-buffer-overflow evax_bfd_print_emh |
-| CVE-2017-12456 | 2.25-2.28 (2.24 异类型) | 2.30+ | `objdump -x -g in/CVE-2017-12456` | heap-buffer-overflow read_symbol_stabs_debugging_info |
 | CVE-2017-12458 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-12458` | heap-buffer-overflow nlm_swap_auxiliary_headers_in |
 | CVE-2017-14130 | 2.24-2.28 | 2.30+ | `objdump -x in/CVE-2017-14130` | heap-buffer-overflow _bfd_elf_attr_strdup |
-| CVE-2017-14529 | 2.25-2.28 (2.24 异类型) | 2.30+ | `objdump -x in/CVE-2017-14529` | heap-buffer-overflow bfd_getl16 |
-| CVE-2017-14729 | 2.25-2.28 (2.24 异类型) | 2.30+ | `objdump -x in/CVE-2017-14729` | heap-buffer-overflow bfd_getl16 |
-| CVE-2017-15225 | 2.26-2.28 (2.25 同类型异点, 2.24 异类型) | 2.30+ | `readelf -w in/CVE-2017-15225` | heap-buffer-overflow get_line_filename_and_dirname |
-| CVE-2017-16832 | 2.26-2.28 (2.25 同类型异点, 2.24 异类型) | 2.30+ | `objdump -x in/CVE-2017-16832` | heap-buffer-overflow bfd_getl32 |
-| CVE-2017-17080 | 2.25-2.28 (2.24 异类型) | 2.30+ | `objdump -x in/CVE-2017-17080` | heap-buffer-overflow bfd_getl32 |
-| CVE-2017-17121 | 2.25-2.28 (2.24 同类型异点) | 2.30+ | `objdump -g in/CVE-2017-17121` | SEGV bfd_getl32 |
-| CVE-2018-10372 | 2.26-2.30 (2.24-2.25 同类型异点) | 2.31+ | `readelf -w in/CVE-2018-10372` | heap-buffer-overflow process_cu_tu_index |
-| CVE-2018-18605 | 2.26-2.29 (2.24-2.25 同类型异点) | 2.30+ | `readelf -w in/CVE-2018-18605` | heap-buffer-overflow get_line_filename_and_dirname |
-| CVE-2018-18606 | 2.26-2.29 (2.25 同类型异点, 2.24 异类型) | 2.30+ | `readelf -w in/CVE-2018-18606` | heap-buffer-overflow get_line_filename_and_dirname |
-| CVE-2018-18607 | 2.26-2.29 (2.24-2.25 同类型异点) | 2.30+ | `readelf -w in/CVE-2018-18607` | heap-buffer-overflow get_line_filename_and_dirname |
-| CVE-2019-9075 | 2.27-2.32 (2.24-2.26 同类型异点) | 2.34+ | `objdump -x in/CVE-2019-9075` | heap-buffer-overflow _bfd_archive_64_bit_slurp_armap |
 | CVE-2019-9077 | 2.24-2.31.1 | 2.34+ | `readelf -a in/CVE-2019-9077` | heap-buffer-overflow process_mips_specific |
 | CVE-2021-45078 | 2.24-2.35.1 | 2.38+ | `objdump -g in/CVE-2021-45078` | heap-buffer-overflow finish_stab |
-| CVE-2021-46174 | 2.25-2.35.1 (2.24 异类型) | 2.38+ | `objdump -g in/CVE-2021-46174` | heap-buffer-overflow bfd_getl32 |
-| CVE-2025-0840 | 2.25-2.42 (2.24 异类型) | 2.44+ | `objdump --insn-width 64 -d in/CVE-2025-0840` | stack-buffer-overflow disassemble_bytes |
 
 ### objdump/readelf — 仅 ASan OOM（分配失败，非内存安全崩溃）
 
