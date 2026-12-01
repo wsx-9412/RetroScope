@@ -226,18 +226,43 @@ CVE-2021-42201 (`swf_GetD64`) 仅在 0.8.1/0.9.0 触发，0.9.2 不触发，未�
 
 ## 汇总
 
-| 项目 | 老版本同触发 CVE 数 |
-|------|---------------------|
-| binutils objdump/readelf（真实崩溃） | 26 |
-| binutils objdump/readelf（仅 OOM） | 15 |
-| binutils objdump/readelf（仅 2.24） | 3 |
-| binutils objdump/readelf（2025-2026） | 4 |
-| binutils ld（2025-2026） | 22 |
-| libxml2 | 10 |
-| giflib | 3 |
-| freetype | 1 |
-| openjpeg | 2 |
-| libtiff | 1 |
-| libarchive | 0 |
-| libming | 2 |
-| swftools | 6 |
+### 按原分类
+
+| 项目 | CVE 数 | 触发版本数（去重） | CVE×版本 累计 |
+|------|--------|--------------------|----------------|
+| binutils objdump/readelf（真实崩溃） | 26 | 18 | 146 |
+| binutils objdump/readelf（仅 OOM） | 15 | 15 | 104 |
+| binutils objdump/readelf（仅 2.24） | 3 | 1 | 3 |
+| binutils objdump/readelf（2025-2026） | 4 | 4 | 11 |
+| binutils ld（2025-2026） | 22 | 3 | 49 |
+| libxml2 | 10 | 16 | 48 |
+| giflib | 3 | 9 | 19 |
+| freetype | 1 | 4 | 4 |
+| openjpeg | 2 | 7 | 8 |
+| libtiff | 1 | 16 | 16 |
+| libarchive | 0 | 0 | 0 |
+| libming | 2 | 4 | 8 |
+| swftools | 6 | 3 | 18 |
+
+### 按项目（binutils 合并）
+
+| 项目 | CVE 数 | 触发版本数（去重） | CVE×版本 累计 |
+|------|--------|--------------------|----------------|
+| binutils | 70 | 22 | 313 |
+| libxml2 | 10 | 16 | 48 |
+| giflib | 3 | 9 | 19 |
+| freetype | 1 | 4 | 4 |
+| openjpeg | 2 | 7 | 8 |
+| libtiff | 1 | 16 | 16 |
+| libarchive | 0 | 0 | 0 |
+| libming | 2 | 4 | 8 |
+| swftools | 6 | 3 | 18 |
+| **合计** | **95** | **81** | **434** |
+
+统计口径:
+
+- 触发版本数（去重）: 该项目所有 CVE 的触发版本取并集后的版本个数；CVE×版本 累计: 各 CVE 触发版本数之和（同一版本被多个 CVE 触发会重复计）。
+- 仅统计表格中明确记为同漏洞/触发的版本；括号中标注"同类型异点/异类型"的版本不计入。
+- binutils 以实际参与测试的 22 个版本为全集（2.24-2.32、2.34-2.36、2.38、2.40-2.45、2.47；2.33/2.37/2.39/2.46 未测试/未构建），区间跨过这些版本时按实际版本数计。
+- libtiff 仅按文档明确列出的触发区间（4.0.0-4.0.9、4.2.0-4.5.1、4.7.0）计 16 个。
+- openjpeg 的 CVE-2025-50952 条目信息不全（无命令/崩溃列），与原汇总一致未计入 2 个 CVE 的统计。
