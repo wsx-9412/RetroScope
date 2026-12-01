@@ -69,3 +69,27 @@
 - **C-proven：0**（尚未完成全部链级/条件消除实验）。
 - **C-observed：51**（有门禁/报错/源码检查，但没有证明“绕过门禁后能到参考崩溃”）。
 - 14152/14164 的链级实验已经说明：warning 可以是真实门禁，但绕过它不等于进入参考漏洞链。
+
+## 6. 第一批链级动态结果（chain_validate.py）
+
+| CVE | 参考链 | 目标链结果 | 解释 |
+|---|---|---|---|
+| 10270 | `TIFFClientOpen → TIFFReadDirectory → TIFFFetchNormalTag → TIFFFillStrip`，参考崩溃 | 3.9.3–3.9.6 全部命中 `TIFFClientOpen/TIFFReadDirectory/TIFFFetchNormalTag`，但 **0 次命中 `TIFFFillStrip`** | 目标链在到达崩溃函数前断开；这是实际链级证据，不再只是 warning |
+| 44840 | 参考命中 `process_section_headers/find_section_in_set/process_cu_tu_index` | 2.24–2.28 只命中 `process_section_headers`，未命中后两个函数；2.29–2.36 全部命中但无崩溃 | 2.24–2.28 是真实链断点；2.29+ 链到目标但没有崩溃条件 |
+| 1972 | 参考命中 `_bfd_elf_print_private_bfd_data` 并崩溃 | 2.35–2.38 命中 `slurp_symtab` 和 `_bfd_elf_print_private_bfd_data`，无崩溃 | 链到达目标函数，但不是目标行/条件；需要条件变量级验证 |
+| 86145 | 10.34 命中 `internal_dfa_match` 并 heap 崩溃 | 10.00/10.20 未命中 `internal_dfa_match`，在别处 global 崩溃；10.30 命中 18 次但无崩溃 | 10.00/10.20 是链前不同崩溃；10.30 是链到达但不满足触发条件 |
+| 15520 | 参考命中解压函数并崩溃 | 四个目标都命中 `read_2004_compressed_section/decompress_R2004_section`，无崩溃 | 链到达函数，条件/数据状态不满足 |
+| 9502 | 同上 | 四个目标都命中两个解压函数，无崩溃 | 链到达函数，条件/数据状态不满足 |
+| 9504 | 参考命中 `match_LTYPE/bit_convert_TU` 并崩溃 | 0.12.4/0.12.5/0.13/0.13.3 均未命中这两个函数 | 目标链在更早的 DWG 读取/匹配门禁断开 |
+
+产物：
+
+- `chain_audit/chain_results.json`
+- `chain_audit/logs/<CVE>/<version>.log`
+
+### 当前严格状态
+
+- **链断点已实际确认**：10270、44840（2.24–2.28）、86145（10.00/10.20）、9504。
+- **链到达但无目标崩溃**：1972、15520、9502、86145（10.30）、44840（2.29+）。
+- 这些仍不等于 C-proven：还需要在每个“链到达但无崩溃”的目标上继续做**条件变量/条件消除**，确认具体比较式和可满足性。
+- 当前没有后台 chain 进程在运行。
