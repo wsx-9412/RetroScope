@@ -1,11 +1,13 @@
-# PoC 老版本同触发清单（非版本敏感）
+# PoC 老版本同触发清单（严格口径）
 
-本表收录：PoC 在**发现漏洞的版本**触发，且**更老版本也触发相同漏洞**（或整段受影响区间通用触发）的 CVE。
+本表收录：PoC 在**发现漏洞的版本**触发，且**该版本之前的所有已测版本都触发相同漏洞**
+（不允许发现版本之前的触发区间内存在不触发版本）的 CVE。
 这些 PoC 不满足跨版本 fork 分析的"老版本不触发"条件，从 `poc_run_commands.md` 主表剔除，单独备查。
 
 判定标准与主表一致：同漏洞 = ASan 崩溃类型一致 + 最内层用户帧函数一致
 （same_site/same_func）；同类型异点（函数不同）判为不同漏洞。
-数据来源：`results/poc_samevuln/results.json`（103-CVE 同漏洞跨版本验证）。
+数据来源：`results/poc_samevuln/results.json`（103-CVE 同漏洞跨版本验证）；
+严格口径筛选后保留 48 个 CVE。
 
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
