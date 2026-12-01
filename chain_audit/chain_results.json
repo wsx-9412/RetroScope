@@ -1,0 +1,57 @@
+[
+ {
+  "cve": "CVE-2016-10270",
+  "ver": "4.0.7",
+  "role": "ref",
+  "status": "NO_CRASH",
+  "bin": "tiff-versions/tiff-4.0.7/tools/tiffcp",
+  "hits": {},
+  "crash": "",
+  "log": "chain_audit/logs/CVE-2016-10270/4.0.7.log",
+  "secs": 0.0
+ },
+ {
+  "cve": "CVE-2016-10270",
+  "ver": "3.9.3",
+  "role": "target",
+  "status": "NO_CRASH",
+  "bin": "tiff-versions/tiff-3.9.3/tools/tiffcp",
+  "hits": {},
+  "crash": "",
+  "log": "chain_audit/logs/CVE-2016-10270/3.9.3.log",
+  "secs": 0.0
+ },
+ {
+  "cve": "CVE-2016-10270",
+  "ver": "3.9.4",
+  "role": "target",
+  "status": "NO_CRASH",
+  "bin": "tiff-versions/tiff-3.9.4/tools/tiffcp",
+  "hits": {},
+  "crash": "",
+  "log": "chain_audit/logs/CVE-2016-10270/3.9.4.log",
+  "secs": 0.0
+ },
+ {
+  "cve": "CVE-2016-10270",
+  "ver": "3.9.5",
+  "role": "target",
+  "status": "NO_CRASH",
+  "bin": "tiff-versions/tiff-3.9.5/tools/tiffcp",
+  "hits": {},
+  "crash": "",
+  "log": "chain_audit/logs/CVE-2016-10270/3.9.5.log",
+  "secs": 0.0
+ },
+ {
+  "cve": "CVE-2016-10270",
+  "ver": "3.9.6",
+  "role": "target",
+  "status": "NO_CRASH",
+  "bin": "tiff-versions/tiff-3.9.6/tools/tiffcp",
+  "hits": {},
+  "crash": "",
+  "log": "chain_audit/logs/CVE-2016-10270/3.9.6.log",
+  "secs": 0.0
+ }
+]

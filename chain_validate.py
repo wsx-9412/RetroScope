@@ -16,9 +16,9 @@ TMP = Path("/tmp/opencode/chain_validate"); TMP.mkdir(parents=True, exist_ok=Tru
 # (cve, ref_version, ref_bin, [targets], target_bin_pattern, args, chain_functions, input)
 CASES = [
     dict(cve="CVE-2016-10270", ref="4.0.7",
-         ref_bin="tiff-versions/tiff-4.0.7/tools/.libs/tiffcp",
+         ref_bin="tiff-versions/tiff-4.0.7/tools/tiffcp",
          targets=["3.9.3","3.9.4","3.9.5","3.9.6"],
-         tgt_bin="tiff-versions/tiff-{v}/tools/.libs/tiffcp",
+         tgt_bin="tiff-versions/tiff-{v}/tools/tiffcp",
          args=["-i","{input}","/tmp/chain_out.tif"],
          chain=["TIFFClientOpen","TIFFReadDirectory","TIFFFetchNormalTag","TIFFFillStrip"],
          input="in/libtiff/asarubbo/00074-libtiff-heapoverflow-TIFFFillStrip"),
