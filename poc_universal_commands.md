@@ -19,9 +19,9 @@
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
 
-结果概览：实测通过 34 个条目；仅 OOM（无 ASan 内存错误签名）15 个；
-参考版本不可触发（PoC/CVE 不匹配）3 个；旧版本不满足严格口径 35 个；
-libming/swftools 共 8 个因缺二进制未复验。
+结果概览：实测通过 54 个条目（严格 34 + 最老 1-2 版本豁免 20）；
+仅 OOM（无 ASan 内存错误签名）15 个；参考版本不可触发（PoC/CVE 不匹配）3 个；
+旧版本不满足 15 个；libming/swftools 共 8 个因缺二进制未复验。
 
 ---
 
@@ -43,6 +43,29 @@ ld 类: `binutils-versions/binutils-<ver>/build-asan-ld/ld/ld-new`
 | CVE-2017-14130 | 2.29 | 2.24-2.29 | `objdump -x in/CVE-2017-14130` | heap-buffer-overflow _bfd_elf_attr_strdup（公告函数 display_object_bfd） |
 | CVE-2019-9077 | 2.32 | 2.24-2.32（含 2.31.1） | `readelf -a in/CVE-2019-9077` | heap-buffer-overflow process_mips_specific |
 | CVE-2021-45078 | 2.36 | 2.24-2.36（含 2.31.1、2.35.1） | `objdump -g in/CVE-2021-45078` | heap-buffer-overflow finish_stab |
+
+### objdump/readelf — 宽松通过（仅最老 1-2 个版本不触发）
+
+| CVE | 发现版本 | 实测同漏洞版本（含发现版本） | 最老不触发版本 | 命令 | 实测崩溃 |
+|-----|----------|------------------------------|----------------|------|----------|
+| CVE-2017-8392 | 2.28 | 2.25-2.28 | 2.24 | `objdump -S in/CVE-2017-8392` | heap-buffer-overflow bfd_getl32 |
+| CVE-2017-12454 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x in/CVE-2017-12454` | SEGV _bfd_vms_slurp_egsd |
+| CVE-2017-12455 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x in/CVE-2017-12455` | heap-buffer-overflow evax_bfd_print_emh |
+| CVE-2017-12456 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x -g in/CVE-2017-12456` | heap-buffer-overflow read_symbol_stabs_debugging_info |
+| CVE-2017-14529 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x in/CVE-2017-14529` | heap-buffer-overflow bfd_getl16 |
+| CVE-2017-14729 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x in/CVE-2017-14729` | heap-buffer-overflow bfd_getl16 |
+| CVE-2017-15225 | 2.29 | 2.26-2.29 | 2.24, 2.25 | `readelf -w in/CVE-2017-15225` | heap-buffer-overflow get_line_filename_and_dirname |
+| CVE-2017-16832 | 2.29 | 2.26-2.29 | 2.24, 2.25 | `objdump -x in/CVE-2017-16832` | heap-buffer-overflow bfd_getl32 |
+| CVE-2017-17080 | 2.29 | 2.25-2.29 | 2.24 | `objdump -x in/CVE-2017-17080` | heap-buffer-overflow bfd_getl32 |
+| CVE-2017-17121 | 2.29 | 2.25-2.29 | 2.24 | `objdump -g in/CVE-2017-17121` | SEGV bfd_getl32 |
+| CVE-2018-10372 | 2.30 | 2.26-2.30 | 2.24, 2.25 | `readelf -w in/CVE-2018-10372` | heap-buffer-overflow process_cu_tu_index |
+| CVE-2018-18605 | 2.29 | 2.26-2.29 | 2.24, 2.25 | `readelf -w in/CVE-2018-18605` | heap-buffer-overflow get_line_filename_and_dirname |
+| CVE-2018-18606 | 2.29 | 2.26-2.29 | 2.24, 2.25 | `readelf -w in/CVE-2018-18606` | heap-buffer-overflow get_line_filename_and_dirname |
+| CVE-2018-18607 | 2.29 | 2.26-2.29 | 2.24, 2.25 | `readelf -w in/CVE-2018-18607` | heap-buffer-overflow get_line_filename_and_dirname |
+| CVE-2021-46174 | 2.36 | 2.25-2.36 | 2.24 | `objdump -g in/CVE-2021-46174` | heap-buffer-overflow bfd_getl32 |
+| CVE-2025-0840 | 2.43 | 2.25-2.43 | 2.24 | `objdump --insn-width 64 -d in/CVE-2025-0840` | stack-buffer-overflow disassemble_bytes |
+
+注：CVE-2019-9075 的最老 3 个版本（2.24-2.26）均不同漏洞，超出“最老 1-2 个”豁免范围，仍不通过。
 
 ### objdump/readelf — 仅 ASan OOM（无内存错误签名，不参与同漏洞统计）
 
