@@ -69,7 +69,7 @@ AFLGo 结果与源码结论分开看：
 | CVE | 当前 no-match 版本 | AFLGo 目标 | 目标行 | AFLGo 崩溃复核 | 当前版本原 PoC 类 | 复核结论 |
 |---|---|---|---|---|---|---|
 | CVE-2016-10268 | 3.9.3, 3.9.4, 3.9.5, 3.9.6, 4.0.0, 4.0.1, 4.0.10, 4.0.2, 4.0.3, 4.0.4, 4.0.4beta, 4.0.5, 4.0.6, 4.0.8, 4.0.9, 4.1.0 | 4.0.6 | tif_unix.c:94 | OTHER:5 | A:12 | P（3.9.3–4.0.4beta，单次 write，无循环崩溃点）；M（4.0.5/6，代码同参考） |
-| CVE-2016-10269 | 3.9.3, 3.9.4, 3.9.5, 3.9.6 | 4.0.6 | tif_unix.c:340 | NEAR:1, OTHER:50, **TARGET:7** | A:4 | P（3.9.x PixarLog 路径缺失）；4.0.6 的 TARGET 属已有 MATCH，不救 3.9.x |
+| CVE-2016-10269 | 3.9.3, 3.9.4, 3.9.5, 3.9.6 | 4.0.6 | tif_unix.c:340 | NEAR:1, OTHER:50, **TARGET:7** | A:4 | P（3.9.x PixarLog 路径缺失）；4.0.6 的 TARGET 属已有 MATCH/基线崩溃证据，不救 3.9.x |
 | CVE-2016-10270 | 3.9.3, 3.9.4, 3.9.5, 3.9.6 | 3.9.6 | tif_read.c:267 | OTHER:125 | A:4 | C（3.9.x tile/tag 门禁；AFLGo 目标行 HIT，但 125 次崩溃全在 OTHER） |
 | CVE-2016-9572 | 2.0 | 2.0 | convert.c:1897 | 无 campaign 崩溃 | A:1 | C（2.0 解码器先报 Stream too short；AFLGo 目标行 HIT 但无 crash） |
 | CVE-2017-14151 | 2.0, 2.0.1, 2.1 | 2.1 | mqc.c:206 | 无 campaign 崩溃 | B1:3 | P/完整调用链缺失（目标 opj_mqc_byteout 可达，但缺 allocate_data；AFLGo 无 crash） |
@@ -215,7 +215,7 @@ AFLGo 结果与源码结论分开看：
 ## 5. 后续建议
 
 1. **不要仅凭 AFLGo HIT 把 no-match 改为 MATCH**：HIT 只证明目标行可达；TARGET 才证明目标行崩溃。当前只有 10269 4.0.6 是 TARGET。
-2. **对 `TRIGGER_UNSATISFIED` 组**（10268 4.0.5/6、18088、3575、34459、8176、8177、50811、9604/9605 等）应继续用 AFLGo 队列做 target-line 定向变异，而不是判漏洞不存在。
+2. **对 `TRIGGER_UNSATISFIED` 组**（10268 4.0.5/6、18088、3575、34459、8176、8177、50811、9504/9605 等）应继续用 AFLGo 队列做 target-line 定向变异，而不是判漏洞不存在。
 3. **对 `CONDITION` 组**应做“版本感知门禁穿越”：
    - 14152/14164：去掉/改写 cinema 选项，避免 assert；
    - 10270：构造满足 TileOffsets/StripByteCounts 的 TIFF；
