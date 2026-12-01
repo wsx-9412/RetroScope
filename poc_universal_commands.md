@@ -106,7 +106,8 @@ CVE-2024-25062（仅 2.11.5），见文末剔除清单。
 |-----|-----------|-----------|------|------|
 | CVE-2015-7555 | 4.1.6, 5.1.1 | 5.1.2+ | `giffix in/CVE-2015-7555` | heap-buffer-overflow (WRITE) |
 | CVE-2024-45993 | 4.1.6-5.2.2 | 6.1.3 | `gif2rgb -o /tmp/o in/CVE-2024-45993` | heap-buffer-overflow DumpScreen2RGB |
-| CVE-2026-26740 | 5.1.1-5.2.2 | — | `giftool -d 1 < in/CVE-2026-26740` | heap-buffer-overflow EGifGCBToExtension |
+
+严格口径剔除：CVE-2026-26740（4.1.6 不触发），见文末剔除清单。
 
 ---
 
@@ -114,16 +115,7 @@ CVE-2024-25062（仅 2.11.5），见文末剔除清单。
 
 工具: harness 编译产物 `build/tf_<ver>` / `build/tv_<ver>`
 
-| CVE | 同漏洞版本 | 命令 | 崩溃 |
-|-----|-----------|------|------|
-| CVE-2020-15999 | 2.5.5-2.9.1 (2.8.1 同类型异点) | `./build/tf_2.9.1 in/CVE-2020-15999` | heap-buffer-overflow Load_SBit_Png (png_combine_row) |
-
-构建 harness:
-```bash
-gcc -g -O0 -fsanitize=address -fno-omit-frame-pointer \
-  -I<freetype-dir>/include build/test_face.c \
-  <freetype-dir>/build/libfreetyped.a -o build/tf_<ver> -lm
-```
+严格口径下无保留项。CVE-2020-15999 因 2.8.1 为同类型异点（不同漏洞）被剔除，见文末剔除清单。
 
 ---
 
