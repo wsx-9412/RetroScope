@@ -7,7 +7,7 @@
 判定标准与主表一致：同漏洞 = ASan 崩溃类型一致 + 最内层用户帧函数一致
 （same_site/same_func）；同类型异点（函数不同）判为不同漏洞。
 数据来源：`results/poc_samevuln/results.json`（103-CVE 同漏洞跨版本验证）；
-严格口径筛选后保留 48 个 CVE。
+严格口径筛选后保留 48 个条目（47 个 CVE + openjpeg issue879）。
 
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
