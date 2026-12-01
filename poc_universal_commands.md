@@ -126,20 +126,16 @@ CVE-2024-25062（仅 2.11.5），见文末剔除清单。
 | CVE/Issue | 触发版本 | 不触发版本 | 命令 | 崩溃 |
 |-----------|----------|-----------|------|------|
 | issue879 | version.2.0-2.1（全部） | v2.3.0+ | `opj_decompress -i in/openjpeg/issue879/poc1.j2k -o /tmp/out.pgm`（zip 密码 `infected`） | SEGV opj_read_bytes_LE (cio.c:87) |
-| issue1221 | 2.0 (j2k.c:7451) / 2.3.0-2.3.1 (color.c:201) — 两个不同漏洞 | 2.0.1-2.1, v2.4.0+ | `opj_decompress -i in/openjpeg/issue1221/poc.j2k -o /tmp/out.bmp` | 2.0: heap-buffer-overflow opj_j2k_update_image_data；2.3.x: SEGV sycc422_to_rgb |
-| CVE-2025-50952 | 2.4.0-5.5.4(发现版本) |
+
+严格口径剔除：issue1221（含 2.0 与 2.3.x 两个不同漏洞，且 2.0.1-2.2.0 不触发）、
+CVE-2025-50952（条目信息不全），见文末剔除清单。
 
 ---
 
 ## libtiff
 
-工具: `tiff-versions/tiff-<ver>/tools/<tool>`（thumbnail 需手动构建，见主文档）
-
-| CVE | 触发版本 | 不触发版本 | 命令 | 崩溃 |
-|-----|----------|-----------|------|------|
-| CVE-2025-8177 | 4.0.0-4.0.9, 4.2.0-4.5.1, 4.7.0 | 3.9.3-3.9.5, 4.0.10, 4.1.0 | `thumbnail in/libtiff/CVE-2025-8177.tif /tmp/out.tif` | global-buffer-overflow setrow (thumbnail.c:623) |
-
-注: 长期存在 bug，绝大部分版本触发，仅个别版本因代码路径差异不触发。
+严格口径下无保留项。CVE-2025-8177 在发现版本 4.7.0 之前存在 3.9.3-3.9.5、4.0.10、4.1.0
+等不触发版本，触发区间不连续，已剔除，见文末剔除清单。
 
 ---
 
