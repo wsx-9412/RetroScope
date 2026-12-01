@@ -8,14 +8,15 @@
 发现版本本身也计入“实测同漏洞版本”。
 
 数据来源：`results/reverify_doc/results.json`、`results/reverify_doc/supp_results.json`、
-`results/reverify_doc/4979x_results.json`、`results/reverify_missing/results.json`、
-`results/reverify_doc/summary.txt`。
+`results/reverify_doc/4979x_results.json`、`results/reverify_doc/giflib_26740_manual.json`、
+`results/reverify_missing/results.json`、`results/reverify_doc/summary.txt`。
 
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
 
-结果概览：实测通过 33 个条目；仅 OOM（无 ASan 内存错误签名）15 个；
-旧版本不满足严格口径 39 个；libming/swftools 共 8 个因缺二进制未复验。
+结果概览：实测通过 34 个条目；仅 OOM（无 ASan 内存错误签名）15 个；
+参考版本不可触发（PoC/CVE 不匹配）3 个；旧版本不满足严格口径 35 个；
+libming/swftools 共 8 个因缺二进制未复验。
 
 ---
 
@@ -199,23 +200,23 @@ issue1276 (crash_file_1)、issue759 (62.crashes) 全版本不触发。
 |------|----------------|--------------------------------|----------------|
 | binutils（objdump/readelf + ld） | 23 | 17 | 99 |
 | libxml2 | 7 | 16 | 71 |
-| giflib | 2 | 9 | 11 |
+| giflib | 3 | 9 | 19 |
 | freetype | 0 | 0 | 0 |
 | openjpeg | 1 | 5 | 5 |
 | libtiff | 0 | 0 | 0 |
 | libarchive | 0 | 0 | 0 |
 | libming | 未复验 | — | — |
 | swftools | 未复验 | — | — |
-| **合计（已复验）** | **33** | **47** | **186** |
+| **合计（已复验）** | **34** | **47** | **194** |
 
 分类统计（原始文档 95 个条目）：
 
 | 分类 | 数量 | 说明 |
 |------|------|------|
-| 实测通过严格口径 | 33 | 见上方保留表 |
+| 实测通过严格口径 | 34 | 见上方保留表 |
 | 仅 ASan OOM | 15 | 参考版本无 ASan 内存错误签名，不参与同漏洞统计 |
 | 参考版本不可触发（PoC/CVE 不匹配） | 3 | 公告发现版本上完全不触发，不能作为该 CVE 的有效 PoC |
-| 旧版本不满足严格口径 | 36 | 参考版本可触发，但发现版本之前存在异类型/同类型异点/no_crash |
+| 旧版本不满足严格口径 | 35 | 参考版本可触发，但发现版本之前存在异类型/同类型异点/no_crash |
 | 未复验（缺二进制） | 8 | libming 2 + swftools 6 |
 | **合计** | **95** | |
 
