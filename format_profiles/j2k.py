@@ -259,7 +259,7 @@ class J2kProfile(FormatProfile):
         # kept COD parameters remain intact.
         import os as _os
         if _os.environ.get('RETRO_J2K_STRUCTURE', '0') == '1':
-            cod_offsets = [int(o) for o in pairs.get(0xFF52, [])]
+            cod_offsets = [int(o) for o in pairs.get(0xFF52, []) if o + 1 < len(data) and data[o] == 0xFF]
             for keep in cod_offsets:
                 if keep + 5 >= len(data):
                     continue
