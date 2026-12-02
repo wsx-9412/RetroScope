@@ -371,10 +371,28 @@ if [ "$POLYTRACKER_MODE" = false ]; then
         _AP=$(python3 -c "import json;d=json.load(open('$DIVERGE_JSON'));print(d.get('analysis_path',''))" 2>/dev/null || true)
         if [ "$_AP" = "semantic_static_diff" ]; then
             if [ ${#FORK_ARGS[@]} -eq 0 ]; then
-                echo "[!] strict fork: semantic_static_diff has no dynamic origin and no forced crash-function fork; aborting instead of mutating unrelated bytes."
-                exit 4
+                # Automatic fallback: use the first dynamic call-trace gap to
+                # identify the real target-side fork.  No CVE/line hardcoding.
+                AUTO_JSON="$ARTIFACT_DIR/${CVE_ID}_auto_dynamic_fork.json"
+                python3 auto_dynamic_fork.py \
+                    --trace-json "$POLYTRACKER_OUTPUT" \
+                    --target-log "$LOG_FILE" \
+                    --source-dir "$TARGET_VERSION_PATH" \
+                    --output "$AUTO_JSON" >/dev/null 2>&1 || true
+                _AUTO_FILE=$(python3 -c "import json;d=json.load(open('$AUTO_JSON'));print(d.get('fork_file') or '')" 2>/dev/null || true)
+                _AUTO_LINE=$(python3 -c "import json;d=json.load(open('$AUTO_JSON'));print(d.get('fork_line') or '')" 2>/dev/null || true)
+                if [ -n "$_AUTO_FILE" ] && [ -n "$_AUTO_LINE" ]; then
+                    RETRO_FORCE_FORK_FILE="$_AUTO_FILE"
+                    RETRO_FORCE_FORK_LINE="$_AUTO_LINE"
+                    FORK_ARGS=(--fork-file "$RETRO_FORCE_FORK_FILE" --fork-line "$RETRO_FORCE_FORK_LINE")
+                    echo "[*] strict fork: auto-selected dynamic-trace fork ${RETRO_FORCE_FORK_FILE}:${RETRO_FORCE_FORK_LINE}."
+                else
+                    echo "[!] strict fork: semantic_static_diff has no dynamic origin and auto resolver found no fork; aborting instead of mutating unrelated bytes."
+                    exit 4
+                fi
+            else
+                echo "[*] strict fork: replacing semantic_static_diff with forced crash-function fork (${RETRO_FORCE_FORK_FILE:-?}:${RETRO_FORCE_FORK_LINE:-?})."
             fi
-            echo "[*] strict fork: replacing semantic_static_diff with forced crash-function fork (${RETRO_FORCE_FORK_FILE:-?}:${RETRO_FORCE_FORK_LINE:-?})."
         fi
     fi
 
