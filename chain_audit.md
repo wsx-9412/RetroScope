@@ -101,3 +101,15 @@
 `CVE-2016-10270_TIFFFetchNormalTag_analysis.md`
 
 结论：3.9.5 与 4.0.7 的 `TIFFFetchNormalTag` 是 137 行 vs 678 行的大规模重写，包含新增 `recover`、typed reader、字段类型分派和错误恢复。原始 PoC 下两边在 `dp->tdir_count > 1` 处都为 1，真实差异是后续畸形 tag 的 recover/返回行为，不能靠单个输入偏移修正。
+
+## 8. 剩余 no-match 的同模式扫描
+
+详见：
+
+`no_match_same_pattern_analysis.md`
+
+初步结果：
+
+- **确定与 10270 相同**：CVE-2026-15520、CVE-2026-9502（`decompress_R2004_section` 相似度约 0.19，签名/算法重写）。
+- **疑似相同**：CVE-2016-9572、CVE-2026-86145（函数体大改，目标可达但无参考崩溃）。
+- 其余 C 项更接近条件/状态/上游路径问题，不是同一类函数重写。
