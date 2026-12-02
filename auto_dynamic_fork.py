@@ -101,7 +101,7 @@ def main():
         # inside the last common function.  Pick its first call site in that
         # function and the nearest preceding control statement.
         import re as _re
-        pat_def = _re.compile(r'\\b' + _re.escape(func) + r'\\s*\\(')
+        pat_def = _re.compile(r'\b' + _re.escape(func) + r'\s*\(')
         for f in src_root.rglob('*.c'):
             try:
                 lines=f.read_text(errors='replace').splitlines()
@@ -118,13 +118,13 @@ def main():
                     depth += lines[j].count('{')-lines[j].count('}')
                     if depth<=0: end=j; break
                 if end is None: continue
-                body='\\n'.join(lines[b:end+1])
-                m=_re.search(r'\\b'+_re.escape(tgt_next)+r'\\s*\\(',body)
+                body='\n'.join(lines[b:end+1])
+                m=_re.search(r'\b'+_re.escape(tgt_next)+r'\s*\(',body)
                 if not m: continue
-                call_idx=b+body[:m.start()].count('\\n')
+                call_idx=b+body[:m.start()].count('\n')
                 fork_idx=call_idx
                 for j in range(call_idx,max(b,call_idx-12),-1):
-                    if _re.search(r'\\b(if|switch)\\b',lines[j]):
+                    if _re.search(r'\b(if|switch)\b',lines[j]):
                         fork_idx=j; break
                 found=(str(f),fork_idx+1,call_idx+1,tgt_next,lines[fork_idx].strip())
                 break
