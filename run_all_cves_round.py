@@ -628,6 +628,13 @@ def run_one(sp, tag, timeout, log_suffix=""):
     tmpdir = Path("/tmp") / f"retro_{sp['cve']}_{tag}_{os.getpid()}_{int(time.time())}"
     tmpdir.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
+    # Opt-in strict fork profile: only CVE-2021-3575.  The generic path is
+    # unchanged; this CVE's static semantic fork is not the sycc crash path.
+    if sp["cve"] == "CVE-2021-3575":
+        env["RETRO_STRICT_FORK"] = "1"
+        env["RETRO_FORCE_FORK_FILE"] = str(sp["tgt_abs"] / "src/bin/common/color.c")
+        env["RETRO_FORCE_FORK_LINE"] = "378"
+        env["RETRO_FORCE_FORK_VARS"] = "j maxw"
     env.update({
         "RETRO_REF": str(sp["ref_abs"]),
         "RETRO_TGT": str(sp["tgt_abs"]),
