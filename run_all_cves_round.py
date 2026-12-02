@@ -630,7 +630,7 @@ def run_one(sp, tag, timeout, log_suffix=""):
     env = os.environ.copy()
     # Opt-in strict fork profile: only CVE-2021-3575.  The generic path is
     # unchanged; this CVE's static semantic fork is not the sycc crash path.
-    if sp["cve"] == "CVE-2021-3575":
+    if sp["cve"] == "CVE-2021-3575" and sp["label"] == "2.3.0":
         env["RETRO_STRICT_FORK"] = "1"
         env["RETRO_FORCE_FORK_FILE"] = str(sp["tgt_abs"] / "src/bin/common/color.c")
         env["RETRO_FORCE_FORK_LINE"] = "378"
