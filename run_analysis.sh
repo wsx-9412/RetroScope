@@ -350,6 +350,34 @@ if [ "$POLYTRACKER_MODE" = false ]; then
     DYN_OFFSETS=$(python3 -c "import json;d=json.load(open('$ORIGIN_JSON'));print(len(d.get('offsets') or []))" 2>/dev/null || echo 0)
     echo "Dynamic origin trace input offsets: ${DYN_OFFSETS}"
 
+    # Optional strict fork validation (opt-in; legacy default unchanged).
+    # A semantic_static_diff fork is a last-resort static source diff and is
+    # explicitly NOT execution-path aware.  If it has no dynamic input origin,
+    # it must not silently drive mutation.  With RETRO_STRICT_FORK=1 we either
+    # reject it, or replace it with an explicit crash-function fork supplied
+    # by RETRO_FORCE_FORK_FILE / _LINE / _VARS.
+    FORK_ARGS=()
+    if [ -n "${RETRO_FORCE_FORK_FILE:-}" ]; then
+        FORK_ARGS+=(--fork-file "$RETRO_FORCE_FORK_FILE")
+    fi
+    if [ -n "${RETRO_FORCE_FORK_LINE:-}" ]; then
+        FORK_ARGS+=(--fork-line "$RETRO_FORCE_FORK_LINE")
+    fi
+    if [ -n "${RETRO_FORCE_FORK_VARS:-}" ]; then
+        # shellcheck disable=SC2206
+        FORK_ARGS+=(--variables $RETRO_FORCE_FORK_VARS)
+    fi
+    if [ "${RETRO_STRICT_FORK:-0}" = "1" ]; then
+        _AP=$(python3 -c "import json;d=json.load(open('$DIVERGE_JSON'));print(d.get('analysis_path',''))" 2>/dev/null || true)
+        if [ "$_AP" = "semantic_static_diff" ]; then
+            if [ ${#FORK_ARGS[@]} -eq 0 ]; then
+                echo "[!] strict fork: semantic_static_diff has no dynamic origin and no forced crash-function fork; aborting instead of mutating unrelated bytes."
+                exit 4
+            fi
+            echo "[*] strict fork: replacing semantic_static_diff with forced crash-function fork (${RETRO_FORCE_FORK_FILE:-?}:${RETRO_FORCE_FORK_LINE:-?})."
+        fi
+    fi
+
     SKIP_LEGACY=0
     _DYN_STRONG=0
     if [ "${DYN_OFFSETS:-0}" != "0" ]; then
@@ -421,6 +449,7 @@ DYN_MUT_PY
         python3 -u trace_fork_offsets.py \
             --trace-json "$DIVERGE_JSON" \
             ${ORIGIN_MUT_ARGS[@]+"${ORIGIN_MUT_ARGS[@]}"} \
+            "${FORK_ARGS[@]}" \
             --timeout 60
         TRACE_RC=$?
         FALLBACK_ONLY=0
