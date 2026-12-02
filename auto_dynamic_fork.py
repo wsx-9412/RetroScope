@@ -130,6 +130,12 @@ def main():
                 break
             if found: break
 
+    stmt=found[4] if found else ''
+    vars_=[]
+    for m in re.finditer(r'[A-Za-z_]\w*(?:->[A-Za-z_]\w*)+|[A-Za-z_]\w*', stmt):
+        v=m.group(0)
+        if v not in vars_ and v not in {'if','switch','return'}:
+            vars_.append(v)
     out={
       'fork_function':func,
       'target_first_gap_callee':tgt_next,
@@ -140,7 +146,8 @@ def main():
       'fork_line':found[1] if found else None,
       'message_line':found[2] if found else None,
       'matched_message':found[3] if found else None,
-      'fork_statement':found[4] if found else None,
+      'fork_statement':stmt,
+      'fork_variables':vars_[:8],
       'confidence':'high' if found else 'medium',
     }
     Path(a.output).write_text(json.dumps(out,indent=1))
