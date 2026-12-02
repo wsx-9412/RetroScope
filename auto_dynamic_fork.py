@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""Resolve a fork from the first dynamic call-trace gap.
+
+Inputs:
+  --trace-json  the raw lcs_trace JSON (trace_A/trace_B/gaps)
+  --target-log  target run log (for the first error message)
+  --source-dir  target source tree
+  --output      output JSON
+
+The resolver does NOT use a hard-coded CVE line.  It finds the first call-trace
+gap, reconstructs the last common function, takes the target's first differing
+callee, reads the first target error message, maps that message to a line in
+the source tree, and returns the nearest enclosing condition as the fork.
+"""
+import argparse, json, os, re, sys
+from pathlib import Path
+
+def load_trace(p):
+    d=json.load(open(p)); return d.get('trace_A') or [], d.get('trace_B') or [], d.get('gaps') or []
+
+def first_gap(a,b,gaps):
+    for g in gaps:
+        ar=g.get('a_range') or []; br=g.get('b_range') or []
+        if not ar or not br: continue
+        # skip empty/zero-length gaps where both sides are empty
+        if ar[0]==ar[1] and br[0]==br[1]: continue
+        return g
+    return None
+
+def path_of(trace, idx):
+    if 0 <= idx < len(trace):
+        return trace[idx].get('path') or []
+    if trace:
+        return trace[-1].get('path') or []
+    return []
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument('--trace-json',required=True)
+    ap.add_argument('--target-log',required=True)
+    ap.add_argument('--source-dir',required=True)
+    ap.add_argument('--output',required=True)
+    a=ap.parse_args()
+    trace_a,trace_b,gaps=load_trace(a.trace_json)
+    g=first_gap(trace_a,trace_b,gaps)
+    if not g:
+        print('NO_GAP'); return 2
+    ar=g['a_range']; br=g['b_range']
+    # last common call path just before the gap
+    ai=max(0,min(ar[0],len(trace_a))-1)
+    bi=max(0,min(br[0],len(trace_b))-1)
+    pa=path_of(trace_a,ai); pb=path_of(trace_b,bi)
+    common=[]
+    for x,y in zip(pa,pb):
+        if x==y: common.append(x)
+        else: break
+    if not common:
+        print('NO_COMMON_PATH'); return 3
+    func=common[-1]
+    # target's first differing callee (if any)
+    tgt_next=None
+    if br[0] < len(trace_b):
+        tgt_next=trace_b[br[0]].get('name')
+    log=Path(a.target_log).read_text(errors='replace')
+    # choose a target-side error message near the first gap / first error
+    msgs=[]
+    for line in log.splitlines():
+        if re.search(r'\b(ERROR|Error|error|Unsupported|unknown|Unknown|Failed|failed)\b',line):
+            s=line.strip()
+            s=re.sub(r'^.*?\[ERROR\]\s*','',s)
+            s=re.sub(r'^.*?ERROR:\s*','',s)
+            if len(s)>=8 and s not in msgs:
+                msgs.append(s)
+            if len(msgs)>=12: break
+    # map message text to source line
+    src_root=Path(a.source_dir)
+    found=None
+    for msg in msgs:
+        # use a distinctive prefix; strip trailing punctuation/newline
+        needle=msg.strip().rstrip('。.;')
+        if len(needle)>80: needle=needle[:80]
+        if len(needle)<8: continue
+        for f in src_root.rglob('*.c'):
+            try:
+                lines=f.read_text(errors='replace').splitlines()
+            except OSError:
+                continue
+            for i,l in enumerate(lines,1):
+                if needle.lower() in l.lower():
+                    # nearest preceding control/return line
+                    fork_line=i
+                    for j in range(i-1,max(0,i-10),-1):
+                        if re.search(r'\b(if|switch|return)\b',lines[j-1]):
+                            fork_line=j; break
+                    found=(str(f),fork_line,i,msg,lines[fork_line-1].strip())
+                    break
+            if found: break
+        if found: break
+    out={
+      'fork_function':func,
+      'target_first_gap_callee':tgt_next,
+      'gap_a':ar,'gap_b':br,
+      'common_path':common,
+      'error_messages':msgs[:5],
+      'fork_file':found[0] if found else None,
+      'fork_line':found[1] if found else None,
+      'message_line':found[2] if found else None,
+      'matched_message':found[3] if found else None,
+      'fork_statement':found[4] if found else None,
+      'confidence':'high' if found else 'medium',
+    }
+    Path(a.output).write_text(json.dumps(out,indent=1))
+    print(json.dumps(out,indent=1))
+    return 0 if found else 4
+if __name__=='__main__': sys.exit(main())
