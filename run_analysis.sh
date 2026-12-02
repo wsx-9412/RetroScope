@@ -385,6 +385,26 @@ if [ "$POLYTRACKER_MODE" = false ]; then
                     RETRO_FORCE_FORK_FILE="$_AUTO_FILE"
                     RETRO_FORCE_FORK_LINE="$_AUTO_LINE"
                     FORK_ARGS=(--fork-file "$RETRO_FORCE_FORK_FILE" --fork-line "$RETRO_FORCE_FORK_LINE")
+                    # Feed the dynamically selected fork back into the
+                    # divergence JSON so trace_fork_offsets.py does not keep
+                    # the old semantic-static function/line/variables.
+                    python3 - "$DIVERGE_JSON" "$AUTO_JSON" <<'AUTO_FORK_JSON_PY'
+import json, sys
+div_path, auto_path = sys.argv[1], sys.argv[2]
+div = json.load(open(div_path))
+auto = json.load(open(auto_path))
+for k in ("fork_file", "fork_line", "root_cause_file", "root_cause_line",
+          "fork_statement", "fork_statement_line", "fork_variables"):
+    if auto.get(k) is not None:
+        div[k] = auto[k]
+if auto.get("fork_statement"):
+    div["root_cause_statement_b"] = auto["fork_statement"]
+if auto.get("fork_variables"):
+    div["variables"] = auto["fork_variables"]
+div["semantic_fork"] = False
+div["analysis_path"] = "dynamic_trace_gap"
+json.dump(div, open(div_path, "w"), indent=1)
+AUTO_FORK_JSON_PY
                     echo "[*] strict fork: auto-selected dynamic-trace fork ${RETRO_FORCE_FORK_FILE}:${RETRO_FORCE_FORK_LINE}."
                 else
                     echo "[!] strict fork: semantic_static_diff has no dynamic origin and auto resolver found no fork; aborting instead of mutating unrelated bytes."
