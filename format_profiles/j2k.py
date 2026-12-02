@@ -252,6 +252,30 @@ class J2kProfile(FormatProfile):
                            bytes(buf), offs,
                            desc='rewrite J2K marker family')
                 emitted += 1
+        # Structural mutation (opt-in): keep exactly one COD marker and
+        # turn the other COD markers into COM.  This changes marker
+        # ownership without deleting the codestream bytes, so the target
+        # version's "only one COD per tile" check can be satisfied while the
+        # kept COD parameters remain intact.
+        import os as _os
+        if _os.environ.get('RETRO_J2K_STRUCTURE', '0') == '1':
+            cod_offsets = [int(o) for o in pairs.get(0xFF52, [])]
+            for keep in cod_offsets:
+                if keep + 5 >= len(data):
+                    continue
+                buf = bytearray(data)
+                for o in cod_offsets:
+                    if o == keep:
+                        continue
+                    if o + 1 >= len(buf):
+                        continue
+                    buf[o + 1] = 0x64          # FF52 -> FF64 (COM)
+                # COD SGcod(A) progression order must be legal in 2.3.x.
+                buf[keep + 5] = 0              # LRCP
+                yield cand('fmt-struct',
+                           f'fmt-j2k-keep-cod@{keep:#x}',
+                           bytes(buf), [keep + 1, keep + 5],
+                           desc='keep one COD, convert other CODs to COM')
         # Also single-byte marker tweaks (budget residual).
         yield from super().field_candidates(data, structure, focus,
                                             per_field_cap=max(
