@@ -7928,6 +7928,8 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                 if key not in seen:
                     seen.add(key)
                     yield list(combo)
+        if families_only:
+            return
         for combo in itertools.combinations(ordered, k):
             key = frozenset(combo)
             if key not in seen:
@@ -7956,13 +7958,19 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
         except Exception:
             pass
 
-    for k in range(3, max_k + 1):
+    for k in range(min_k, max_k + 1):
         if total_runs >= total_budget:
             break
-        n_combos = min(combo_k_cap,
-                       _combinations_count(len(pool), k))
-        print(f'\n  [combo k={k}] pool={len(pool)} combos={n_combos} '
-              f'uniform values={len(probes)} '
+        if families_only:
+            n_combos = min(combo_k_cap,
+                           sum(_combinations_count(len(_groups[v]), k)
+                               for v in _family_order
+                               if len(_groups[v]) >= k))
+        else:
+            n_combos = min(combo_k_cap,
+                           _combinations_count(len(pool), k))
+        print(f'\n  [{stage_label} k={k}] pool={len(pool)} '
+              f'combos={n_combos} uniform values={len(probes)} '
               f'(same-value families: {len(_family_order)})')
         tested = 0
         for combo in _iter_combos(k):
@@ -9302,6 +9310,49 @@ def main():
                 single_results=crash_results, value_hints=_value_hints)
         if _combo_match:
             any_match = True
+
+    # Step 6e-2: generic structural-family 7-offset pass.  The ordinary
+    # combo stage only sees dynamically discovered offsets; a malformed
+    # container can require a coordinated edit over a marker/tag family
+    # whose positions are present in the static format structure but never
+    # became dynamic offsets.  Enumerate every 7-subset of each same-byte
+    # structural family; no kept position is named here.  This is additive:
+    # the earlier stages above are untouched and still run first.
+    if not any_match:
+        _struct_fields = []
+        for _f in (_ifd_region.get('fields') or []):
+            _off = _f.get('offset')
+            try:
+                _size = int(_f.get('size') or 1)
+            except (TypeError, ValueError):
+                _size = 1
+            if isinstance(_off, int) and _off >= 0 and _size == 1:
+                _struct_fields.append(_off)
+        _struct_pool = set(_combo_pool) | set(_struct_fields)
+        _struct_probes = []
+        for _off in sorted(set(_struct_fields)):
+            try:
+                _vals = _structure_probe_values(_ifd_region, _off) or []
+            except Exception:
+                _vals = []
+            for _v in _vals:
+                if isinstance(_v, int) and 0 <= _v <= 0xFF \
+                        and _v not in _struct_probes:
+                    _struct_probes.append(_v)
+        if len(_struct_pool) >= 7:
+            print(f'\n{"="*60}')
+            print(f'  Step 6e-2: Structural-family 7-offset combination '
+                  f'(pool={len(_struct_pool)} offsets)')
+            print(f'{"="*60}')
+            multi_combo_results, _struct_combo_match = \
+                run_multi_offset_combination_stage(
+                    binary, binary_ref, input_file, program_args,
+                    _struct_pool, a.timeout, version=config.get('version_b'),
+                    single_results=crash_results, value_hints=_value_hints,
+                    min_k=7, max_k=7, probes=_struct_probes,
+                    families_only=True, stage_label='Step 6e-2')
+            if _struct_combo_match:
+                any_match = True
 
     # Step 6g: field-level mutation — whole multi-byte fields derived from
     # the FORK-VARIABLE trace are rewritten to semantic-ish value sets,
