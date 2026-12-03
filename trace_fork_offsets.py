@@ -7991,6 +7991,11 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                 tgt_sig = extract_crash_signature(tgt_out)
                 verdict, diff = compare_crash_signatures(ref_sig, tgt_sig)
                 if verdict in ('same_site', 'same_func'):
+                    # Preserve the original k-offset solution: minimization
+                    # may drop offsets that are not strictly necessary, but
+                    # the full combo is the coordinated mutation that was
+                    # actually tested first.
+                    full_combo = list(combo)
                     # Greedy offset minimization (keep the uniform value).
                     minimal = list(combo)
                     reduced = True
