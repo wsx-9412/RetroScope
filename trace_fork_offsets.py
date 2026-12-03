@@ -8021,6 +8021,7 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                     _elapsed = int(round(time.time() - _t0))
                     results['match'] = {
                         'combo': [[o, val] for o in minimal],
+                        'full_combo': [[o, val] for o in full_combo],
                         'uniform_value': val,
                         'verdict': verdict,
                         'matched': True,
@@ -8028,17 +8029,28 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                         'elapsed_seconds': _elapsed,
                     }
                     print(f'  => MATCH (k={k} -> minimal {len(minimal)} '
-                          f'offset(s), uniform value 0x{val:02x}, '
+                          f'offset(s), full {len(full_combo)} offset(s), '
+                          f'uniform value 0x{val:02x}, '
                           f'{verdict}): {diff}')
-                    _name = (f'combo-k{k}-{len(minimal)}offsets-'
-                             f'val0x{val:02x}:time:{_elapsed}')
-                    _saved = _save_mutation_artifact(
-                        out_dir, _name, original_data,
-                        [[o, val] for o in minimal])
-                    if _saved:
-                        print(f'      saved: {_saved}')
-                    _write_manifest(_name, [[o, val] for o in minimal],
+                    _full_name = (f'combo-k{k}-{len(full_combo)}offsets-'
+                                  f'val0x{val:02x}:full:time:{_elapsed}')
+                    _saved_full = _save_mutation_artifact(
+                        out_dir, _full_name, original_data,
+                        [[o, val] for o in full_combo])
+                    if _saved_full:
+                        print(f'      saved full: {_saved_full}')
+                    _write_manifest(_full_name, [[o, val] for o in full_combo],
                                     verdict, _elapsed)
+                    if minimal != full_combo:
+                        _name = (f'combo-k{k}-{len(minimal)}offsets-'
+                                 f'val0x{val:02x}:time:{_elapsed}')
+                        _saved = _save_mutation_artifact(
+                            out_dir, _name, original_data,
+                            [[o, val] for o in minimal])
+                        if _saved:
+                            print(f'      saved minimal: {_saved}')
+                        _write_manifest(_name, [[o, val] for o in minimal],
+                                        verdict, _elapsed)
                     any_match = True
                     return results, any_match
         print(f'    [combo k={k}] {tested} combos tested, no match')
@@ -9344,6 +9356,8 @@ def main():
                 if isinstance(_v, int) and 0 <= _v <= 0xFF \
                         and _v not in _struct_probes:
                     _struct_probes.append(_v)
+        if not _struct_probes:
+            _struct_probes = _combo_probe_values()
         if len(_struct_pool) >= 7:
             print(f'\n{"="*60}')
             print(f'  Step 6e-2: Structural-family 7-offset combination '
