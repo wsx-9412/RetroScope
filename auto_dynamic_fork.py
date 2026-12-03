@@ -19,13 +19,21 @@ def load_trace(p):
     d=json.load(open(p)); return d.get('trace_A') or [], d.get('trace_B') or [], d.get('gaps') or []
 
 def first_gap(a,b,gaps):
+    # Prefer a gap with target-side events: an empty B side is usually a
+    # reference-only feature (e.g. a thread-pool setup) and gives the
+    # resolver no target callee to anchor on.  Fall back to the first
+    # one-sided gap only when no target-side gap exists.
+    fallback=None
     for g in gaps:
         ar=g.get('a_range') or []; br=g.get('b_range') or []
         if not ar or not br: continue
         # skip empty/zero-length gaps where both sides are empty
         if ar[0]==ar[1] and br[0]==br[1]: continue
-        return g
-    return None
+        if fallback is None:
+            fallback=g
+        if br[0] != br[1]:
+            return g
+    return fallback
 
 def path_of(trace, idx):
     if 0 <= idx < len(trace):
@@ -96,38 +104,57 @@ def main():
                     break
             if found: break
         if found: break
-    if not found and tgt_next:
-        # Fallback: the target's first differing callee is a known function
-        # inside the last common function.  Pick its first call site in that
-        # function and the nearest preceding control statement.
+    if not found:
+        # Fallback: use a function on the common path and the first callee
+        # seen on the target side of the gap.  The deepest common function
+        # is not always the guard owner (the error helper may be on top of
+        # the stack), so try ancestors from deepest to shallowest.  This
+        # keeps the resolver independent of a particular target version.
         import re as _re
-        pat_def = _re.compile(r'\b' + _re.escape(func) + r'\s*\(')
-        for f in src_root.rglob('*.c'):
-            try:
-                lines=f.read_text(errors='replace').splitlines()
-            except OSError:
-                continue
-            for i,line in enumerate(lines):
-                if not pat_def.search(line): continue
-                b=None
-                for j in range(i,min(len(lines),i+8)):
-                    if '{' in lines[j]: b=j; break
-                if b is None: continue
-                depth=0; end=None
-                for j in range(b,len(lines)):
-                    depth += lines[j].count('{')-lines[j].count('}')
-                    if depth<=0: end=j; break
-                if end is None: continue
-                body='\n'.join(lines[b:end+1])
-                m=_re.search(r'\b'+_re.escape(tgt_next)+r'\s*\(',body)
-                if not m: continue
-                call_idx=b+body[:m.start()].count('\n')
-                fork_idx=call_idx
-                for j in range(call_idx,max(b,call_idx-12),-1):
-                    if _re.search(r'\b(if|switch)\b',lines[j]):
-                        fork_idx=j; break
-                found=(str(f),fork_idx+1,call_idx+1,tgt_next,lines[fork_idx].strip())
-                break
+        gap_names = []
+        for i in range(br[0], min(br[1], len(trace_b))):
+            n = trace_b[i].get('name')
+            if n and n not in gap_names:
+                gap_names.append(n)
+        callees = ([tgt_next] if tgt_next else []) + gap_names
+        func_tries = []
+        for x in reversed(common):
+            if x not in func_tries:
+                func_tries.append(x)
+        for func_try in func_tries:
+            pat_def = _re.compile(r'\b' + _re.escape(func_try) + r'\s*\(')
+            for callee in callees:
+                if not callee or callee == func_try:
+                    continue
+                for f in src_root.rglob('*.c'):
+                    try:
+                        lines=f.read_text(errors='replace').splitlines()
+                    except OSError:
+                        continue
+                    for i,line in enumerate(lines):
+                        if not pat_def.search(line): continue
+                        b=None
+                        for j in range(i,min(len(lines),i+8)):
+                            if '{' in lines[j]: b=j; break
+                        if b is None: continue
+                        depth=0; end=None
+                        for j in range(b,len(lines)):
+                            depth += lines[j].count('{')-lines[j].count('}')
+                            if depth<=0: end=j; break
+                        if end is None: continue
+                        body='\n'.join(lines[b:end+1])
+                        m=_re.search(r'\b'+_re.escape(callee)+r'\s*\(',body)
+                        if not m: continue
+                        call_idx=b+body[:m.start()].count('\n')
+                        fork_idx=call_idx
+                        for j in range(call_idx,max(b,call_idx-12),-1):
+                            if _re.search(r'\b(if|switch)\b',lines[j]):
+                                fork_idx=j; break
+                        found=(str(f),fork_idx+1,call_idx+1,callee,lines[fork_idx].strip())
+                        func = func_try
+                        break
+                    if found: break
+                if found: break
             if found: break
 
     stmt=found[4] if found else ''

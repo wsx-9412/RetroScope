@@ -589,9 +589,14 @@ def read_trace_json(json_path):
     if not div or not isinstance(div, dict):
         return None
 
-    root_cause_file = div.get('root_cause_file_b') or div.get('root_cause_file')
-    root_cause_line = div.get('root_cause_line_b') or div.get('root_cause_line')
-    root_cause_stmt = div.get('root_cause_statement_b', '')
+    root_cause_file = (div.get('root_cause_file_b')
+                       or div.get('root_cause_file')
+                       or div.get('fork_file'))
+    root_cause_line = (div.get('root_cause_line_b')
+                       or div.get('root_cause_line')
+                       or div.get('fork_line'))
+    root_cause_stmt = (div.get('root_cause_statement_b')
+                       or div.get('fork_statement') or '')
 
     # A "site_after_crash" pair was snapped from the real divergent guard to
     # the enclosing decision at the reference crash statement.  That snap is
