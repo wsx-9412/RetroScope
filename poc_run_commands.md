@@ -101,7 +101,7 @@ gcc -g -O0 -fsanitize=address -fno-omit-frame-pointer \
 | CVE-2016-9572 | 2.0.1-2.1, v2.1.1-v2.1.2 | 2.0 | `opj_decompress -i in/openjpeg/CVE-2016-9572/PoC2 -o /tmp/out.ppm` |
 | issue908 | 2.0.1-2.1, v2.1.1-v2.1.2 | 2.0 | `opj_decompress -i in/openjpeg/issue908_poc.jp2 -o /tmp/out.pgm` |
 | CVE-2018-18088 | 2.3.0 (仅) | 2.0-v2.2.0 | `opj_decompress -i in/openjpeg/CVE-2018-18088/291554_FlipDeter -o /tmp/out.ppm` |
-| CVE-2021-3575 | 2.3.1-2.5.0 | 2.3.0 | `opj_decompress -i in/openjpeg/CVE-2021-3575.j2k -o /tmp/out.pgm` |
+| CVE-2021-3575 | 2.3.1-2.5.0 | 2.0-2.3.0（原始 PoC 不触发；2.1.1-2.3.0 已用结构变异复现） | `opj_decompress -i in/openjpeg/CVE-2021-3575.j2k -o /tmp/out.pgm` |
 | issue1620 | 2.5.3-2.5.4 | 2.0-2.5.2 | `opj_decompress -i in/openjpeg/issue1620_poc.jp2 -o /tmp/out.pgm` |
 | CVE-2017-14151 | 2.2.0 | 2.0-2.1 | `openjpeg-versions/version.2.2.0/build-release-asan/bin/opj_compress -n 1 -i in/openjpeg/CVE-2017-14151.bmp -o /tmp/null.j2c` |
 | CVE-2017-14152 | 2.2.0 | 2.1 | `openjpeg-versions/version.2.2.0/build-release-asan/bin/opj_compress -I -cinema4K -n 1 -i in/openjpeg/CVE-2017-14152.tga -o /tmp/null.jp2` |
@@ -155,6 +155,52 @@ cmake -S . -B build-release-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
   - 目标 2.1.0：**SUCCESS**，1 matching（offset `0x2c←0x10`，`same_func opj_bio_byteout`，mutant `out/CVE-2017-14039.tif-2-1/0x2c:-0x10:time:7`）
 
 结论：CVE-2017-14039 的 PoC 触发范围为 **2.1.1-2.2.0**；2.0/2.0.1 因 TIFF 加载器拒绝 `Bits=0`（路径不存在）已从结果表移除；2.1.0 路径存在，变异可成功。
+
+
+### CVE-2021-3575 全目标版本复测（2026-12-03）
+
+参考版本固定为 `openjpeg-versions/v2.3.1`（原始 PoC 触发 `heap-buffer-overflow in sycc420_to_rgb (color.c:379)`）。
+所有目标版本均通过完整的 `run_analysis.sh` 流水线测试，关闭专用 `keep one COD` 算子（`RETRO_J2K_STRUCTURE=0`），启用 strict fork（`RETRO_STRICT_FORK=1`），由程序自动解析 fork 并执行通用结构变异。
+
+命令模板（每个目标版本运行一次）：
+```bash
+cd /home/ws/Desktop/RetroScope
+RETRO_REF="$PWD/openjpeg-versions/v2.3.1" \
+RETRO_TGT="$PWD/openjpeg-versions/<target-dir>" \
+RETRO_STRICT_FORK=1 \
+RETRO_J2K_STRUCTURE=0 \
+./run_analysis.sh .retro_work/configs/CVE-2021-3575/<label>/config_openjpeg.py
+```
+
+`<target-dir>` / `<label>` 对应：`2.0/2.0.1/2.1/2.1.1/2.1.2/2.2.0 → version.<label>`，`2.3.0 → v2.3.0`。
+
+| Target | 自动 fork | 结果 | 匹配签名 | 7 点 full 样本 |
+|---|---|---|---|---|
+| 2.0 | `j2k.c:8899`（未到达） | no-match | —；`fork_not_reached`，退化到 format-field，0 match | — |
+| 2.0.1 | `opj_decompress.c:805`（未到达） | no-match | —；`fork_not_reached`，退化到 format-field，0 match | — |
+| 2.1 | `opj_decompress.c:794`（未到达） | no-match | —；`fork_not_reached`，退化到 format-field，0 match | — |
+| 2.1.1 | `j2k.c:2516` | MATCH | `same_func sycc420_to_rgb`（ref `color.c:379` vs target `color.c:290`） | `out/final3575/CVE-2021-3575/2.1.1/combo-k7-7offsets-val0x00:full:time:1` |
+| 2.1.2 | `j2k.c:2516` | MATCH | `same_func sycc420_to_rgb`（ref `color.c:379` vs target `color.c:290`） | `out/round_gen7_full2/CVE-2021-3575/2.1.2/combo-k7-7offsets-val0x00:full:time:1` |
+| 2.2.0 | `j2k.c:2667` | MATCH | `same_site sycc420_to_rgb`（`color.c:379`） | `out/round_gen7_full2/CVE-2021-3575/2.2.0/combo-k7-7offsets-val0x00:full:time:1` |
+| 2.3.0 | `j2k.c:2661` | MATCH | `same_site sycc420_to_rgb`（`color.c:379`） | `out/round_gen7_full2/CVE-2021-3575/2.3.0/combo-k7-7offsets-val0x00:full:time:1` |
+
+所有成功样本使用同一组 7 字节结构变异（`0x52 -> 0x00`），保留的 COD 由程序枚举选择，未硬编码：
+
+```text
+0x0034  0x52 -> 0x00
+0x00ea  0x52 -> 0x00
+0x01d0  0x52 -> 0x00
+0x0219  0x52 -> 0x00
+0x0347  0x52 -> 0x00
+0x0393  0x52 -> 0x00
+0x03db  0x52 -> 0x00
+```
+
+结果说明：
+- 2.1.1/2.1.2 的 target 与 reference 函数相同但崩溃行不同（target `color.c:290`），因此判定为 `same_func`，不是 `same_site`。
+- 2.2.0/2.3.0 与 reference 的崩溃站点相同，判定为 `same_site`。
+- 2.0/2.0.1/2.1 的完整流水线均未能到达 `opj_j2k_read_cod` 的 fork（`fork_not_reached`），因此没有执行 7 点阶段；这些版本没有产生 MATCH。
+- 日志：`results/CVE-2021-3575/2.0_final.log`、`2.0.1_final.log`、`2.1_final.log`、`2.1.1_final.log`、`2.1.2_fullauto2.log`、`2.2.0_fullauto2.log`、`2.3.0_fullauto2.log`。
 
 ---
 
@@ -555,7 +601,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | openjpeg | CVE-2016-9572 | 2.0.1 | 2.0 | FAIL | NO_CRASH_MATCH（26s；ref crash imagetopnm convert.c:2075；2026-10-30 重跑） |
 | openjpeg | issue908 | 2.0.1 | 2.0 | FAIL | NO_CRASH_MATCH（26s；2026-10-30 重跑） |
 | openjpeg | CVE-2018-18088 | 2.3.0 | 2.2.0 | FAIL | fork_not_reached（86s；ref crash imagetopnm convert.c:2243；重跑） |
-| openjpeg | CVE-2021-3575 | 2.3.1 | 2.3.0 | FAIL | 0 matching value(s)（2040 变异；ref crash sycc420_to_rgb color.c:379；59s；重跑） |
+| openjpeg | CVE-2021-3575 | 2.3.1 | 2.3.0 | SUCCESS | 7 点结构变异 `combo-k7-7offsets-val0x00:full`；target 复现 `same_site sycc420_to_rgb color.c:379`；全目标版本结果见上方“CVE-2021-3575 全目标版本复测”专节（2026-12-03） |
 | openjpeg | issue1620 | 2.5.3 | 2.5.2 | FAIL | 0 matching value(s)（1020 变异；ref crash opj_j2k_read_sod j2k.c:5086；252s；重跑） |
 | openjpeg | CVE-2017-14151 | 2.2.0 | 2.1 | FAIL | NO_CRASH_MATCH（275s；ref crash opj_mqc_byteout mqc.c:198；重跑） |
 | openjpeg | CVE-2017-14152 | 2.2.0 | 2.1 | FAIL | fork_not_reached（204s；重跑） |
@@ -608,7 +654,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | 主因 | 数量 | CVE |
 |---|---:|---|
 | 1. 格式/解析门禁卡死（`G_early_reject`/`unknown_early` 主导，format-aware 变异仍进不去） | 4 | issue908、CVE-2016-10270、CVE-2017-7597、CVE-2017-14151 |
-| 2. 过了格式门但到不了漏洞分支（`unknown`/`unknown_decode` 主导，深入 parse 但 0 fork） | 8 | CVE-2024-34459、CVE-2016-9572、CVE-2021-3575、issue1620、CVE-2017-5505、CVE-2025-26623、CVE-2025-5915、CVE-2017-6851 |
+| 2. 过了格式门但到不了漏洞分支（`unknown`/`unknown_decode` 主导，深入 parse 但 0 fork） | 8 | CVE-2024-34459、CVE-2016-9572、CVE-2021-3575（仅 2.0/2.0.1/2.1；2.1.1+ 已 MATCH）、issue1620、CVE-2017-5505、CVE-2025-26623、CVE-2025-5915、CVE-2017-6851 |
 | 3. 参考→目标 offset/branch 不一致 | 9 | CVE-2026-50811、CVE-2018-18088、CVE-2017-14152、CVE-2017-14164、CVE-2016-10269、CVE-2026-9504、CVE-2025-48071、CVE-2022-44840、CVE-2023-1972 |
 | 4. 多字段/状态语义（压缩、结构、语法） | 9 | CVE-2026-23865、CVE-2022-33034、CVE-2026-9500、CVE-2026-9502、CVE-2026-9503、CVE-2026-9605、CVE-2026-15184、CVE-2026-15520、CVE-2026-86145 |
 | 5. 搜索预算/反馈/超时 | 5 | CVE-2025-8176、CVE-2016-10268、CVE-2017-9872、CVE-2017-9750、CVE-2017-14939 |
@@ -754,7 +800,9 @@ fork 修复（原①归因）已证明对 match 无效 → no-match 根因不在
 |---|---|---|---|---|
 | 2.0 | · | 1155 | G_early_reject:1005, unknown:88, unknown_decode:53 | 73.6s |
 
-#### cat1 CVE-2021-3575 — ref=`2.3.1` — n=7 · M=0 · B=0 · N=7
+#### cat1 CVE-2021-3575 — ref=`2.3.1` — 历史 sweep（旧；以上方 2026-12-03 全目标版本复测为准）
+
+> 下表是旧版 sweep 的 no-match 记录，已被上方全目标版本复测取代：2.1.1/2.1.2/2.2.0/2.3.0 均已 MATCH，2.0/2.0.1/2.1 仍 no-match。
 
 | 版本 | 状态 | tested | death_mode（主导） | elapsed |
 |---|---|---|---|---|
