@@ -717,9 +717,10 @@ print('    pairwise   (Step 6b):  %d' % sum(
     len((i.get('matches') or {})) for i in (d.get('pairwise_results') or {}).values()
     if isinstance(i, dict)))
 print('    field-combo (Step 6g, fork-variable fields): %d' % len(fc.get('matches') or []))
-print('    k-combo    (Step 6e):  %d' % sum(
-    len((i.get('matches') or {})) for i in (d.get('multi_combo_results') or {}).values()
-    if isinstance(i, dict)))
+_mc = d.get('multi_combo_results') or {}
+print('    k-combo    (Step 6e):  %d' % (
+    sum(len((i.get('matches') or {})) for i in _mc.values()
+        if isinstance(i, dict)) + (1 if _mc.get('match') else 0)))
 print('    format fields (Step 6h, final resort):       %d' % len(ff.get('matches') or []))
 flips = len((fc.get('flips') or [])) + len((ff.get('flips') or []))
 if flips:
