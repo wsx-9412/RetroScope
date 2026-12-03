@@ -290,6 +290,10 @@ rm -f "$RETRO_CHAIN_JSON"
 # target run; delete any stale copy (written by the previous target) so
 # the legacy stage below never consumes another version's classification.
 rm -f "$ARTIFACT_DIR/${CVE_ID}_origin_mutation.json"
+# A previous run may have left a successful/NO_CRASH terminal result for
+# this input directory.  Clear it before tracing so a failed new trace can
+# never make the final summary consume stale mutation results.
+rm -f "$(dirname "$INPUT_FILE")/fork_trace_result.json"
 
 mkdir -p results
 POLYTRACKER_OUTPUT="$ARTIFACT_DIR/${CVE_ID}.json"
@@ -369,7 +373,8 @@ if [ "$POLYTRACKER_MODE" = false ]; then
     fi
     if [ "${RETRO_STRICT_FORK:-0}" = "1" ]; then
         _AP=$(python3 -c "import json;d=json.load(open('$DIVERGE_JSON'));print(d.get('analysis_path',''))" 2>/dev/null || true)
-        if [ "$_AP" = "semantic_static_diff" ]; then
+        _HAS_FORK=$(python3 -c "import json;d=json.load(open('$DIVERGE_JSON'));print(1 if ((d.get('root_cause_file_b') or d.get('root_cause_file') or d.get('fork_file')) and (d.get('root_cause_line_b') or d.get('root_cause_line') or d.get('fork_line'))) else 0)" 2>/dev/null || echo 0)
+        if [ "$_AP" = "semantic_static_diff" ] || [ "$_HAS_FORK" != "1" ]; then
             if [ ${#FORK_ARGS[@]} -eq 0 ]; then
                 # Automatic fallback: use the first dynamic call-trace gap to
                 # identify the real target-side fork.  No CVE/line hardcoding.
@@ -397,21 +402,35 @@ for k in ("fork_file", "fork_line", "root_cause_file", "root_cause_line",
           "fork_statement", "fork_statement_line", "fork_variables"):
     if auto.get(k) is not None:
         div[k] = auto[k]
+# The auto resolver returns fork_file/fork_line; the trace reader also
+# requires root_cause_* fields.  Populate them explicitly so a divergence
+# JSON that had no fork at all can be consumed after the strict-fork rescue.
+if auto.get("fork_file"):
+    div["fork_file"] = auto["fork_file"]
+    div["root_cause_file"] = auto["fork_file"]
+    div["root_cause_file_b"] = auto["fork_file"]
+    div["ref_fork_file"] = auto["fork_file"]
+if auto.get("fork_line"):
+    div["fork_line"] = auto["fork_line"]
+    div["root_cause_line"] = auto["fork_line"]
+    div["root_cause_line_b"] = auto["fork_line"]
 if auto.get("fork_statement"):
     div["root_cause_statement_b"] = auto["fork_statement"]
+    div["root_cause_statement"] = auto["fork_statement"]
 if auto.get("fork_variables"):
     div["variables"] = auto["fork_variables"]
+    div["fork_variables"] = auto["fork_variables"]
 div["semantic_fork"] = False
 div["analysis_path"] = "dynamic_trace_gap"
 json.dump(div, open(div_path, "w"), indent=1)
 AUTO_FORK_JSON_PY
                     echo "[*] strict fork: auto-selected dynamic-trace fork ${RETRO_FORCE_FORK_FILE}:${RETRO_FORCE_FORK_LINE}."
                 else
-                    echo "[!] strict fork: semantic_static_diff has no dynamic origin and auto resolver found no fork; aborting instead of mutating unrelated bytes."
+                    echo "[!] strict fork: no usable fork (analysis_path=${_AP:-unknown}) and auto resolver found no fork; aborting instead of mutating unrelated bytes."
                     exit 4
                 fi
             else
-                echo "[*] strict fork: replacing semantic_static_diff with forced crash-function fork (${RETRO_FORCE_FORK_FILE:-?}:${RETRO_FORCE_FORK_LINE:-?})."
+                echo "[*] strict fork: replacing non-dynamic/missing fork (analysis_path=${_AP:-unknown}) with forced crash-function fork (${RETRO_FORCE_FORK_FILE:-?}:${RETRO_FORCE_FORK_LINE:-?})."
             fi
         fi
     fi
