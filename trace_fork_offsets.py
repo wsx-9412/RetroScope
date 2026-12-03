@@ -7796,19 +7796,26 @@ def _combo_budget(kind, default):
 def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                                        program_args, pool, timeout,
                                        version=None, single_results=None,
-                                       value_hints=None, max_k=None):
-    """Step 6e: automatic k-offset combination mutation (k = 3, 4, ...).
+                                       value_hints=None, max_k=None,
+                                       min_k=3, probes=None,
+                                       families_only=False,
+                                       stage_label='Step 6e'):
+    """Automatic k-offset combination mutation (k = min_k, ..., max_k).
 
     Runs AFTER the single-byte and two-offset stages found nothing.  It
-    combines the dynamically discovered offset pool (fork-variable offsets,
-    active/inert/weak single-byte offsets)
-    into 3-, then 4-, ... offset combos.  Each combo is first tested with the
-    UNIFORM value set (all offsets take the same byte value); a matching
-    combo is greedily minimized (drop one offset at a time) and archived.
+    combines the offset pool (dynamic fork-variable offsets plus, for the
+    structural pass, format fields) into k-offset combos.  Each combo is
+    tested with the UNIFORM value set (all offsets take the same byte
+    value); a matching combo is greedily minimized and archived.
 
     Ordering: offsets are scored by their single-byte effect (matches /
     fork-flips / same-type crashes); combos of more "interesting" offsets
     are tried first.
+
+    ``families_only`` restricts a pass to same-original-byte groups; this
+    is how coordinated marker-family edits are tried without naming which
+    positions must stay unchanged.  The structural pass still enumerates
+    every k-subset of a family, so it does not hardcode a kept position.
 
     Budgets (env): RETROSCOPE_COMBO_K_MAX combos per k (default 500),
     RETROSCOPE_COMBO_TOTAL total target runs (default 8000),
@@ -7867,16 +7874,22 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
           f'{ref_crash.get("line")})')
 
     pool = sorted(set(int(o) for o in pool))
+    try:
+        min_k = max(2, int(min_k))
+    except (TypeError, ValueError):
+        min_k = 3
     if max_k is None:
         try:
             max_k = max(0, int(os.environ.get('RETROSCOPE_COMBO_K',
                                              str(min(len(pool), 6)))))
         except ValueError:
             max_k = min(len(pool), 6)
-    max_k = max(3, min(max_k, len(pool)))
+    max_k = max(min_k, min(max_k, len(pool)))
     combo_k_cap = _combo_budget('RETROSCOPE_COMBO_K_MAX', 500)
     total_budget = _combo_budget('RETROSCOPE_COMBO_TOTAL', 8000)
-    probes = _combo_probe_values()
+    if probes is None:
+        probes = _combo_probe_values()
+    probes = list(dict.fromkeys(int(v) for v in probes if 0 <= int(v) <= 0xFF))
 
     def _score(o):
         info = (single_results or {}).get(o) or {}
