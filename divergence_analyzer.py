@@ -7517,6 +7517,117 @@ def _locate_termination_fork(fork_meta, source_dirs_b, source_dirs_a,
     return None
 
 
+def _is_generic_memory_helper(func_name):
+    """True for libc/ASan-style helpers that must not become the fork.
+
+    A crash-top helper (especially _TIFFmemcpy) is a shared implementation
+    detail: the target may execute the same line from a completely different
+    caller, so selecting it as the fork hides the real upstream error path.
+    """
+    fn = (func_name or "").strip().lower()
+    if not fn:
+        return False
+    return (fn in {"memcpy", "memmove", "memset", "_tiffmemcpy",
+                   "_tiffmemset", "__interceptor_memcpy",
+                   "__asan_memcpy", "__asan_memmove"} or
+            fn.startswith("__interceptor_") or
+            fn.startswith("__asan_") or
+            fn.startswith("__sanitizer_"))
+
+
+def _locate_target_error_fork(binary_b, args_b, source_dirs_b, lib_path_b,
+                              timeout=30):
+    """Use the target's own terminal error message to find its fork guard.
+
+    Some targets do not call exit()/abort() and do not crash: they print a
+    specific error and return through a common reader.  The crash-top frame
+    can then be a memory helper executed from an unrelated directory path.
+    This locator maps the target's first terminal error text back to the
+    source line that emits it, then uses the nearest enclosing decision as
+    the fork.  It is deliberately a fallback for generic crash helpers only.
+    """
+    if not binary_b or not args_b:
+        return None
+    env = os.environ.copy()
+    if lib_path_b:
+        env["LD_LIBRARY_PATH"] = str(lib_path_b)
+    env.setdefault("ASAN_OPTIONS",
+                   "detect_leaks=0:allocator_may_return_null=1")
+    env.setdefault("TIFF_IGNORE_READ_ERRORS", "0")
+    try:
+        proc = subprocess.run([str(binary_b)] + [str(a) for a in args_b],
+                              capture_output=True, text=True, errors="replace",
+                              timeout=timeout, env=env)
+    except Exception:
+        return None
+    output = ((proc.stdout or "") + "\n" + (proc.stderr or "")).splitlines()
+    roots = source_dirs_b if isinstance(source_dirs_b, (list, tuple)) \
+        else [source_dirs_b]
+    for raw in output:
+        msg = raw.strip()
+        if not msg:
+            continue
+        if not re.search(r"(?i)(error|unable|can't read|cannot read)", msg):
+            continue
+        # Drop the "program: " or "file: " prefix, then keep the stable part
+        # before the first dynamic number / printf conversion.
+        text = re.sub(r"^.*?:\s*(?:(?:error|warning)[,:]\s*)?", "",
+                      msg, flags=re.I).strip()
+        prefix = re.split(r"(?:\d|%|\.\s| at row\b)", text, 1)[0].strip()
+        if len(prefix) < 12:
+            continue
+        for root in roots:
+            if not root:
+                continue
+            rootp = Path(str(root))
+            files = ([rootp] if rootp.is_file()
+                     else list(rootp.rglob("*.c")))
+            for src in files:
+                try:
+                    lines = src.read_text(errors="replace").splitlines()
+                except OSError:
+                    continue
+                for i, line in enumerate(lines):
+                    if prefix.lower() not in line.lower():
+                        continue
+                    guard_line = None
+                    guard_text = ""
+                    for j in range(i - 1, max(0, i - 35), -1):
+                        gs = lines[j].strip()
+                        if re.match(r"^(if|switch|while|for)\s*\(", gs):
+                            guard_line = j + 1
+                            guard_text = gs
+                            break
+                    if guard_line is None:
+                        continue
+                    owner = _find_function_containing_line(
+                        str(src), guard_line, None) or ""
+                    vars_ = (_extract_variables_from_expression(guard_text)
+                             or _extract_variables_from_expression(line))
+                    result = {
+                        "root_cause_function": owner,
+                        "root_cause_file": str(src),
+                        "root_cause_line": guard_line,
+                        "root_cause_file_b": str(src),
+                        "root_cause_line_b": guard_line,
+                        "root_cause_file_a": str(src),
+                        "root_cause_line_a": guard_line,
+                        "root_cause_statement_a": guard_text,
+                        "root_cause_statement_b": guard_text,
+                        "fork_file": str(src),
+                        "fork_line": guard_line,
+                        "fork_statement": guard_text,
+                        "variables": vars_[:8],
+                        "target_termination_fork": True,
+                        "target_error_fork": True,
+                        "description": (
+                            "Target error-path fork: target terminated with "
+                            f"'{prefix}' in {owner or '?'} "
+                            f"({src.name}:{guard_line})."),
+                    }
+                    return result
+    return None
+
 def _reconcile_fork_with_crash(result, crash_a, crash_b,
                                binary_a, binary_b, args_a, args_b,
                                source_dirs_a, source_dirs_b,
@@ -7568,6 +7679,21 @@ def _reconcile_fork_with_crash(result, crash_a, crash_b,
         status = "wrong_function"
 
     if status == "wrong_function":
+        # A generic memory helper at the crash top frame is not a fork: the
+        # target can execute the same helper from an unrelated caller.  Prefer
+        # the target's own terminal error guard before crash-anchor reselect.
+        if _is_generic_memory_helper(crash_a.get("function")):
+            err_fork = _locate_target_error_fork(
+                binary_b, args_b, source_dirs_b, lib_path_b)
+            if err_fork:
+                if input_file:
+                    err_fork["input_file"] = str(input_file)
+                print(f"  [fork-align] target error-path fork -> "
+                      f"{err_fork.get('root_cause_function')}:"
+                      f"{os.path.basename(str(err_fork.get('root_cause_file')))}:"
+                      f"{err_fork.get('root_cause_line')} "
+                      f"({err_fork.get('fork_statement')})")
+                return err_fork
         reselected = _reselect_fork_from_crash(
             crash_a, crash_b, binary_a, binary_b,
             source_dirs_a, source_dirs_b,
