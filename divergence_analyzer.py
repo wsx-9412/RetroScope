@@ -7188,7 +7188,8 @@ def _reselect_fork_from_crash(crash_a, crash_b, binary_a, binary_b,
     return None
 
 
-def _find_termination_statements(src_file, func_name, binary=None):
+def _find_termination_statements(src_file, func_name, binary=None,
+                                  include_returns=False):
     """Locate exit()/abort() calls inside ``func_name``'s body in ``src_file``.
 
     Returns a list of candidate dicts (each with the termination line and the
@@ -7241,7 +7242,9 @@ def _find_termination_statements(src_file, func_name, binary=None):
     # one per #ifdef branch); containment is decided per line by the
     # function-containment helper, so the active definition's exits are
     # found even when a compiled-out copy comes first.
-    _TERM_RE = re.compile(r'\b(exit|abort)\s*\(')
+    _TERM_RE = re.compile(
+        r'\b(exit|abort|return)\b' if include_returns
+        else r'\b(exit|abort)\s*\(')
     _GUARD_RE = re.compile(r'\b(if|switch|while|for)\s*\(')
     _DEF_RE = re.compile(rf'(?:static\s+)?(?:\w+\s+)*\b{re.escape(func_name)}'
                          rf'\s*\([^)]*\)\s*\{{')
@@ -7416,6 +7419,13 @@ def _locate_termination_fork(fork_meta, source_dirs_b, source_dirs_a,
             continue
         cands = _find_termination_statements(tgt_src, tgt_func,
                                              binary=binary_b)
+        if not cands:
+            # An error-return path is also a target termination: TIFFcrop
+            # returns an error status from the reader instead of calling
+            # exit()/abort().  Only enable return-statements as a fallback
+            # so existing explicit-exit termination forks are untouched.
+            cands = _find_termination_statements(
+                tgt_src, tgt_func, binary=binary_b, include_returns=True)
         if not cands:
             continue
 
