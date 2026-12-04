@@ -7911,7 +7911,13 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
     out_dir = _mutation_out_dir(input_file, version)
     total_runs = 0
     any_match = False
-    _t0 = time.time()
+    # The clock is process-wide: if an earlier mutation stage already ran,
+    # keep its start; otherwise start at this stage's first mutation.  The
+    # archived time therefore measures from the first mutation attempt of
+    # the whole run, not from this stage's entry.
+    _mutation_clock_start()
+    _stage_t0 = time.time()
+    _t0 = _stage_t0
 
     # Same-value grouping: a marker/flag FAMILY is a set of offsets holding
     # the same original byte.  Combos within one family are tried first —
@@ -7949,7 +7955,7 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                 f'target ver   : {version}',
                 f'reference    : {binary_ref}',
                 f'verdict      : {verdict}',
-                f'time (s)     : {elapsed} (since first mutation attempt)',
+                f'time (s)     : {elapsed} (from first mutation attempt of this run)',
                 f'total runs   : {total_runs}',
                 'changes:',
             ]
@@ -8023,7 +8029,8 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                                       f'{len(minimal)} offset(s) still match')
                                 reduced = True
                                 break
-                    _elapsed = int(round(time.time() - _t0))
+                    _elapsed = int(round(_mutation_elapsed()))
+                    _stage_elapsed = int(round(time.time() - _stage_t0))
                     results['match'] = {
                         'combo': [[o, val] for o in minimal],
                         'full_combo': [[o, val] for o in full_combo],
@@ -8032,6 +8039,7 @@ def run_multi_offset_combination_stage(binary, binary_ref, input_file,
                         'matched': True,
                         'total_runs': total_runs,
                         'elapsed_seconds': _elapsed,
+                        'stage_elapsed_seconds': _stage_elapsed,
                     }
                     print(f'  => MATCH (k={k} -> minimal {len(minimal)} '
                           f'offset(s), full {len(full_combo)} offset(s), '
