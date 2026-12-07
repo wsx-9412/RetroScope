@@ -625,10 +625,11 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | libredwg | CVE-2026-9605 | 0.13.4 | 0.13.3 | FAIL | 0 matching / NO_CRASH_MATCH（216s） |
 | libredwg | CVE-2026-15184 | 0.13.4 | 0.12.5 | FAIL | 0 matching / NO_CRASH_MATCH（396s） |
 | libredwg | CVE-2026-15520 | 0.13.4 | 0.13.3 | FAIL | 0 matching / NO_CRASH_MATCH（338s） |
-| audiofile | CVE-2019-13147 | 0.3.5-0.3.6 | 0.3.0-0.3.4 | SUCCESS | 
+| audiofile | CVE-2019-13147 | 0.3.5-0.3.6 | 0.2.7-0.3.4 | SUCCESS（0.2.7、0.3.4）/ FAIL | 0.2.7 与 0.3.4 变异成功；0.3.0-0.3.3 fork_not_reached；全目标版本明细见“lame/audiofile 全老版本变异复测（2026-12-07）” |
 | libsndfile | CVE-2024-50612 | 1.0.27 | 1.0.26 | FAIL | 0 matching / NO_CRASH_MATCH（60s） |
 | lame | CVE-2015-9101 | 3.99.5 | 3.98.4 | SUCCESS | 3043 matching；ref crash fill_buffer_resample util.c:606 |
-| lame | CVE-2017-9872 | 3.99.5 | 3.98.4 | FAIL | trace 202441 事件，分析超时(>15min) |
+| lame | CVE-2017-9872 | 3.99.5 | 3.98.4 | FAIL | trace 202441 事件，分析超时(>15min)；全目标版本（3.97-3.99.4）复测仍全部 FAIL，见下节 |
+| lame | CVE-2017-9412 | 3.99.5 | 3.97 | SUCCESS | mutant `out/mutation/CVE-2017-9412/3.97/0x18:-0x22:time:0`；target 复现 `stack-buffer-underflow unpack_read_samples`（get_audio.c:868），详见下节 |
 | jasper | CVE-2017-5505 | 1.900.27 | 1.900.24 | FAIL | 0 matching / NO_CRASH_MATCH（63s） |
 | jasper | CVE-2017-6851 | 2.0.10 | 1.900.24 | FAIL | 0 matching / NO_CRASH_MATCH（29s；首次 COMPILE_FAIL 修复后重跑） |
 | openexr | CVE-2025-48071 | 3.3.2 | 3.2.12 | FAIL | 0 matching / NO_CRASH_MATCH（1126s，11 万+变异；fork ImfCompressor.cpp:55 代码变更型） |
