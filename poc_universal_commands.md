@@ -282,8 +282,9 @@ CVE-2017-6838 的 UBSan 结果来自同样源码的 `-fsanitize=undefined -fno-s
 
 | CVE | 发现版本 | 实测同漏洞版本（含发现版本） | 最老不触发版本 | 命令 | 实测崩溃 |
 |-----|----------|------------------------------|----------------|------|----------|
-| CVE-2017-6838 | 0.3.6 | 0.3.0-0.3.6 | 0.2.7 | UBSan 构建：`./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2017-6838 /tmp/out.aiff format aiff` | UBSan signed integer overflow at `sfconvert.c`（copyaudiodata 的 `malloc(frameCount * frameSize)`） |
+| CVE-2017-6838 | 0.3.6 | 0.3.0-0.3.6 | 0.2.7 | 以 UBSan 重新编译后：`<ubsan-build>/sfcommands/sfconvert in/audiofile/CVE-2017-6838 /tmp/out.aiff format aiff` | UBSan signed integer overflow at `sfconvert.c`（copyaudiodata 的 `malloc(frameCount * frameSize)`） |
 
+- CVE-2017-6838 的 ASan-only 构建不会给出内存错误签名，需按上方构建说明把 CFLAGS/CXXFLAGS/LDFLAGS 改为 `-fsanitize=undefined -fno-sanitize-recover=all` 重新编译。
 - 0.2.7 报 `WAVE file data format 0xfffe not currently supported`，即 WAVE_FORMAT_EXTENSIBLE 特性尚未引入，属“不适用”；0.3.0-0.3.5 与 0.3.6 均为同一处有符号整数溢出（行号 286/289/320/327 随版本变化）。
 - 逐版本原始输出：`results/lame_audiofile_poc/ubsan_6838.txt`。
 
