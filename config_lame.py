@@ -2,12 +2,16 @@
 
 # =====================================================
 # CVE configuration: change this section for each CVE
+# (RETRO_* env vars allow per-run overrides without editing this file)
 # =====================================================
-CVE_ID = "CVE-2015-9101"            # CVE number
-INPUT_FILE = "in/lame/CVE-2015-9101"     # input file path (relative to RetroScope/)
-OUTPUT_FILE = "/dev/null"            # program output file
+import os
+CVE_ID = os.environ.get("RETRO_CVE", "CVE-2015-9101")
+INPUT_FILE = os.environ.get("RETRO_INPUT", "in/lame/CVE-2015-9101")
+OUTPUT_FILE = os.environ.get("RETRO_OUTPUT", "/dev/null")
 # Program arguments template: {program_path}, {input_file}, {output_file}
-COMMAND_FORMAT = "{program_path}  -f -V 9 {input_file} {output_file}"
+COMMAND_FORMAT = os.environ.get(
+    "RETRO_COMMAND_FORMAT",
+    "{program_path}  -f -V 9 {input_file} {output_file}")
 
 COMPILE_COMMANDS = {
     "reference": {

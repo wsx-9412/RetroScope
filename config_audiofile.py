@@ -2,12 +2,16 @@
 
 # =====================================================
 # CVE configuration: change this section for each CVE
+# (RETRO_* env vars allow per-run overrides without editing this file)
 # =====================================================
-CVE_ID = "CVE-2019-13147"           # CVE number
-INPUT_FILE = "in/audiofile/CVE-2019-13147"    # input file path (relative to RetroScope/)
-OUTPUT_FILE = "/tmp/out.aiff format aiff"           # program output file
+import os
+CVE_ID = os.environ.get("RETRO_CVE", "CVE-2019-13147")
+INPUT_FILE = os.environ.get("RETRO_INPUT", "in/audiofile/CVE-2019-13147")
+OUTPUT_FILE = os.environ.get("RETRO_OUTPUT", "/tmp/out.aiff format aiff")
 # Program arguments template: {program_path}, {input_file}, {output_file}
-COMMAND_FORMAT = "{program_path} {input_file} {output_file} format aiff"
+COMMAND_FORMAT = os.environ.get(
+    "RETRO_COMMAND_FORMAT",
+    "{program_path} {input_file} {output_file} format aiff")
 
 COMPILE_COMMANDS = {
     "reference": {
@@ -39,10 +43,10 @@ COMPILE_COMMANDS = {
 }
 
 EXECUTION_CONFIG = {
-    "program_name": "sfconvert",
-    "timeout": 60,
-    "exec_subdir": "/sfcommands",
-    "command_format": "{program_path} {input_file} {output_file} format aiff",
+    "program_name": os.environ.get("RETRO_PROGRAM", "sfconvert"),
+    "timeout": int(os.environ.get("RETRO_TIMEOUT", "60")),
+    "exec_subdir": os.environ.get("RETRO_EXEC_SUBDIR", "/sfcommands"),
+    "command_format": COMMAND_FORMAT,
     "build_dir_pattern": "/sfcommands/"
 }
 
