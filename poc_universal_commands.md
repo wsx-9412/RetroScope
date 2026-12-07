@@ -19,9 +19,10 @@
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
 
-结果概览：统计通过 62 个条目（实测严格 34 + 实测宽松 20 + 按文档记录 8）；
+结果概览：统计通过 68 个条目（实测严格 37 + 实测宽松 23 + 按文档记录 8）；
 仅 OOM（无 ASan 内存错误签名）15 个；参考版本不可触发（PoC/CVE 不匹配）3 个；
-旧版本不满足 15 个。libming/swftools 因缺二进制未实测，按旧文档记录计入。
+旧版本不满足 25 个；未验证 3 个（PoC 不可获取）；lame 重构 PoC 1 个（不计入严格/宽松）。
+libming/swftools 因缺二进制未实测，按旧文档记录计入。
 
 ---
 
