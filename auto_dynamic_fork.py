@@ -72,11 +72,24 @@ def main():
     log=Path(a.target_log).read_text(errors='replace')
     # choose a target-side error message near the first gap / first error
     msgs=[]
+    # Generic wrapper messages ("failed to encode image") name an outer
+    # command, not the library guard.  They must not win over the specific
+    # terminal error (e.g. "Number of resolutions is too high ...") when
+    # both match a source guard.
+    _generic = (
+        'failed to encode image', 'failed to decode image',
+        'failed to encode', 'failed to decode',
+        'unable to load image', 'unable to load source image',
+    )
     for line in log.splitlines():
         if re.search(r'\b(ERROR|Error|error|Unsupported|unknown|Unknown|Failed|failed)\b',line):
             s=line.strip()
             s=re.sub(r'^.*?\[ERROR\]\s*','',s)
             s=re.sub(r'^.*?ERROR:\s*','',s)
+            if s.lower().startswith(_generic):
+                continue
+            if s.startswith('[!]'):
+                continue
             if len(s)>=8 and s not in msgs:
                 msgs.append(s)
             if len(msgs)>=12: break
