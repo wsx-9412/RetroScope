@@ -9415,6 +9415,7 @@ def main():
     # reference crash.
     static_crash_results = {}
     static_pairwise_results = {}
+    semantic_group_results = {}
     _stat_offsets = [] if _ifd_from_dynamic \
         else sorted(set(_ifd_fields) - stage1_offsets)
     _combo_only = bool(_ifd_region.get('combo_only'))
@@ -9621,6 +9622,32 @@ def main():
                 any_match = True
                 break
 
+    # Step 6d-2: TIFF semantic-value groups.  The ordinary static pair
+    # stage only tests adjacent byte pairs; IFD fields such as ImageWidth
+    # and ImageLength live in different entries.  Derive those groups from
+    # the TIFF tag structure and let the normal field-combo stage test them
+    # together.  Runs only after every earlier stage failed.
+    if not any_match:
+        _sem_groups = _tiff_semantic_group_fields(input_file)
+        for _gname, _gfields in _sem_groups:
+            print(f'\n{"="*60}')
+            print(f'  Step 6d-2: TIFF semantic group {_gname} '
+                  f'({[(f["offset"], f["name"]) for f in _gfields]})')
+            print(f'{"="*60}')
+            try:
+                _gres = run_field_combo_stage(
+                    binary, binary_ref, input_file, program_args,
+                    _gfields, a.timeout, version=config.get('version_b'),
+                    max_combos=int(os.environ.get(
+                        'RETROSCOPE_TIFF_GROUP_MAX', '512')),
+                    label=f'tiff-semantic-{_gname}')
+                semantic_group_results[_gname] = _gres
+                if _gres.get('matches'):
+                    any_match = True
+                    break
+            except Exception as _ge:
+                print(f'  [!] TIFF semantic group {_gname} failed: {_ge}')
+
     print(f'{"="*60}')
 
     # Save results
@@ -9643,6 +9670,7 @@ def main():
         'static_mutation_offsets': _stat_offsets,
         'static_crash_results': static_crash_results,
         'static_pairwise_results': static_pairwise_results,
+        'tiff_semantic_group_results': semantic_group_results,
         'mutation_offsets': sorted(stage1_offsets),
         'crash_results': crash_results,
         'pairwise_results': pairwise_results,
