@@ -662,7 +662,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 
 - lame：CVE-2017-9412 → 3.97 SUCCESS（1 个 mutant）。
 - audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）。
-- CVE-2017-6833 → 0.3.5 timeout(2400s)；CVE-2018-13440、CVE-2025-50950 为 fork_not_reached（GDB record-full 限制）；CVE-2019-13147 0.3.0-0.3.3 为 fork_not_reached（rr replay 在 syscall_traced 被 SIGKILL，record-full 未到 G711.cpp:44，只执行 format-field 回退；去掉 300s rr 限制重跑仍是同样结果）；其余多为 0 matching / NO_CRASH_MATCH。
+- CVE-2017-6833 → 0.3.5 timeout(2400s)；CVE-2018-13440、CVE-2025-50950 为 fork_not_reached（GDB record-full 限制）；CVE-2019-13147 0.3.0 仍 fork 不可达（目标在 `sfconvert.c:286` 申请约 3.2GB 后未走到 G711 即结束），0.3.1-0.3.3 在补 rr syscall 循环后 trace 已 ok，但自动回退到 `format.cpp:294` 且无输入偏移，仍 0 matching；其余多为 0 matching / NO_CRASH_MATCH。
 
 | 项目 | CVE | 参考版本(触发) | 目标版本(不触发) | 结果 | 说明 |
 |------|-----|---------------|-----------------|------|------|
@@ -706,10 +706,10 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | audiofile | CVE-2018-13440 | 0.3.6 | 0.3.4 | FAIL | fork_not_reached（29s） |
 | audiofile | CVE-2018-13440 | 0.3.6 | 0.3.5 | FAIL | 0 matching / NO_CRASH_MATCH（124s） |
 | audiofile | CVE-2019-13147 | 0.3.6 | 0.2.7 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.2.7/0x14+0x15:-0x00-0x00:time:526`（共 4 个），target 复现 SEGV ulaw2linear_buf（g711.c:53） |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（14s）：rr replay 在 syscall_traced 被 SIGKILL，record-full 未到 G711.cpp:44，仅执行 format-field 回退 |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.1 | FAIL | fork_not_reached（14s）：rr replay 在 syscall_traced 被 SIGKILL，record-full 未到 G711.cpp:44，仅执行 format-field 回退 |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.2 | FAIL | fork_not_reached（14s）：rr replay 在 syscall_traced 被 SIGKILL，record-full 未到 G711.cpp:44，仅执行 format-field 回退 |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.3 | FAIL | fork_not_reached（14s）：rr replay 在 syscall_traced 被 SIGKILL，record-full 未到 G711.cpp:44，仅执行 format-field 回退 |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（9s）：目标在 sfconvert.c:286 申请约 3.2GB，未走到 G711.cpp:44 即结束；补 rr syscall 循环后仍无法命中 fork |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（28s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（28s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（30s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
 | audiofile | CVE-2019-13147 | 0.3.6 | 0.3.4 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846`（共 82 个），target 复现 SEGV ulaw2linear_buf（G711.cpp:45） |
 | audiofile | CVE-2025-50950 | 0.3.6 | 0.2.7 | FAIL | fork_not_reached（9s） |
 | audiofile | CVE-2025-50950 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（30s） |
@@ -742,7 +742,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
   - CVE-2017-9412/3.97 mutant `out/mutation/CVE-2017-9412/3.97/0x18:-0x22:time:0` → `stack-buffer-underflow unpack_read_samples`（get_audio.c:868），参考 3.99.5 为同函数 get_audio.c:1205。
   - CVE-2019-13147/0.2.7 mutant `out/mutation/CVE-2019-13147/0.2.7/0x14+0x15:-0x00-0x00:time:526` → `SEGV ulaw2linear_buf`（g711.c:53），参考 0.3.6 为 G711.cpp:42。
   - CVE-2019-13147/0.3.4 mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846` → `SEGV ulaw2linear_buf`（G711.cpp:45），参考同上。
-- `fork_not_reached` 表示目标动态 trace 未到达 fork 点（CVE-2019-13147 0.3.0-0.3.3 为 rr replay 在 `syscall_traced` 被 SIGKILL、GDB record-full 也未到 `G711.cpp:44`），管道只执行 format-field mutation，不能据此断言“不可变异”。
+- `dynamic_origin_trace.py` 已补 rr syscall 循环（遇到 `syscall_traced` / `commit_raw_syscall` 继续，直到 fork 或 inferior 退出）。CVE-2019-13147 0.3.1-0.3.3 的 trace 失败已消除，但原 PoC 让目标在 `copyaudiodata` 大分配处提前结束，走不到 `G711.cpp:44` 崩溃路径；自动回退的 `format.cpp:294` 又没有输入来源偏移，因此仍 no-match。0.3.0 仍在到达 fork 前退出。
 - CVE-2017-6838/0.2.7 的唯一未触发原因是 WAVE_FORMAT_EXTENSIBLE 不支持；参考版本 0.3.6 在 ASan 下只有超大分配/OOM、无内存错误签名，故 ASan 变异无法判定，UBSan 结果见 `poc_universal_commands.md`。
 
 
