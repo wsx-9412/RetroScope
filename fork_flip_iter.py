@@ -242,7 +242,7 @@ def harvest_flips(input_file):
     flips = []
     seen = set()
 
-    def add(changes, src):
+    def add(changes, src, crash=None):
         norm = []
         for item in changes or []:
             if not isinstance(item, (list, tuple)) or len(item) != 2:
@@ -255,11 +255,14 @@ def harvest_flips(input_file):
         if not key or key in seen:
             return
         seen.add(key)
-        flips.append({'changes': norm, 'source': src})
+        item = {'changes': norm, 'source': src}
+        if crash:
+            item['crash'] = crash
+        flips.append(item)
 
     fcr = d.get('field_combo_results') or {}
     for f in fcr.get('flips') or []:
-        add(f.get('changes'), 'field_combo')
+        add(f.get('changes'), 'field_combo', f.get('crash'))
 
     # Semantic-group candidates that crash at a different target site are
     # fork-flip seeds too; they crossed the first guard but not the whole
@@ -269,7 +272,8 @@ def harvest_flips(input_file):
         if not isinstance(gr, dict):
             continue
         for f in gr.get('flips') or []:
-            add(f.get('changes'), f'tiff_semantic_group:{gname}')
+            add(f.get('changes'), f'tiff_semantic_group:{gname}',
+                f.get('crash'))
 
     for off, info in (d.get('crash_results') or {}).items():
         if not isinstance(info, dict):
@@ -290,6 +294,9 @@ def harvest_flips(input_file):
         for combo in info.get('fork_flip') or []:
             if isinstance(combo, (list, tuple)) and len(combo) == len(offs):
                 add(list(zip(offs, combo)), 'pairwise')
+    # Candidates that already reached a different target crash site are the
+    # strongest serial-fork seeds; try them before behavior-only flips.
+    flips.sort(key=lambda f: 0 if f.get('crash') else 1)
     return flips
 
 
