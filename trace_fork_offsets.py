@@ -6269,6 +6269,77 @@ _WIDTH_GENERIC_VALUES = {
 }
 
 
+
+_TIFF_SEMANTIC_TAG_GROUPS = (
+    ('image-dimensions', (256, 257, 322, 323)),
+    ('sample-layout', (258, 277, 339)),
+    ('strip-layout', (273, 278, 279)),
+    ('tile-layout', (324, 325)),
+)
+
+
+def _tiff_semantic_group_fields(input_file):
+    """Return coordinated value-field groups from a parsed TIFF IFD.
+
+    The groups are derived from TIFF tag semantics, not CVE-specific byte
+    offsets: width/length (and tile dimensions), sample layout, and
+    strip/tile offset/count pairs.  The caller combines the fields in each
+    group with the normal field-combo stage.
+    """
+    try:
+        with open(input_file, 'rb') as f:
+            data = f.read()
+        from format_profiles.tiff import TiffProfile
+        structure = TiffProfile().parse(data) or {}
+        fields = structure.get('fields') or []
+    except Exception:
+        return []
+    entries = {}
+    for f in fields:
+        idx = f.get('entry_index')
+        if not isinstance(idx, int):
+            continue
+        rec = entries.setdefault(idx, {})
+        fld = f.get('field')
+        if fld:
+            rec[fld] = f
+    result = []
+    for name, tags in _TIFF_SEMANTIC_TAG_GROUPS:
+        selected = []
+        for tag in tags:
+            for rec in entries.values():
+                tv = rec.get('tag') or {}
+                if tv.get('value') != tag:
+                    continue
+                vf = rec.get('value')
+                if not vf:
+                    continue
+                off = vf.get('offset')
+                size = int(vf.get('size') or 1)
+                if not isinstance(off, int) or off < 0 or size <= 0:
+                    continue
+                selected.append({
+                    'offset': off,
+                    'length': size,
+                    'name': f'{name}:tag{tag}',
+                    'little': bool(vf.get('little', True)),
+                    'values': _tiff_semantic_values(size),
+                })
+        if len(selected) >= 2:
+            result.append((name, selected))
+    return result
+
+
+def _tiff_semantic_values(size):
+    values = [0, 1, 2, 3, 4, 8, 16, 32, 64, 128, 256, 512, 1024,
+              2048, 4096, 8192, 16384, 32768]
+    if size == 2:
+        return [v for v in values if v <= 0xffff]
+    if size == 1:
+        return [v for v in values if v <= 0xff]
+    return values
+
+
 def _field_combo_fields(input_file, var_offsets, source='dynamic'):
     """Build the field list for the field-level mutation stages.
 
