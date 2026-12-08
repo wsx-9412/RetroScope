@@ -1621,7 +1621,29 @@ if IGNORE:
     result["fork"]["ignore"] = IGNORE
 
 try:
-    gdb.execute("continue")
+    if ENGINE == "rr":
+        # Under rr replay GDB may stop on rr's internal syscall entry/exit
+        # events (syscall_traced / commit_raw_syscall) before the program
+        # reaches the fork line.  A single continue() returns at the first
+        # such event, so drain those events until the fork breakpoint is
+        # actually hit (bounded by DEADLINE / max stops).
+        _rr_stops = 0
+        while True:
+            gdb.execute("continue")
+            if fork_bp.hit_count >= IGNORE + 1:
+                break
+            _fn = func_name(cur_pc())
+            if ("syscall_traced" in _fn or
+                    "commit_raw_syscall" in _fn or
+                    "__do_software_count" in _fn):
+                _rr_stops += 1
+                if _rr_stops > 100000 or time.time() > DEADLINE:
+                    break
+                continue
+            break
+        result["stats"]["rr_syscall_stops_skipped"] = _rr_stops
+    else:
+        gdb.execute("continue")
 except Exception as e:
     result["status"] = "error"
     result["error"] = "execution failed before the fork: %s" % e
@@ -1630,7 +1652,8 @@ except Exception as e:
 if fork_bp.hit_count < IGNORE + 1:
     result["status"] = "error"
     result["error"] = ("did not reach the fork breakpoint (%s); the stop was "
-                       "at %s — likely a record-full limitation (see gdb log)"
+                       "at %s — likely a record-full/rr-syscall limitation "
+                       "(see gdb log)"
                        % (result["fork"]["spec"], func_name(cur_pc())))
     save(); gdb.execute("quit"); sys.exit(0)
 
