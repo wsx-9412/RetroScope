@@ -648,6 +648,104 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 
 ---
 
+## lame/audiofile 全老版本变异复测（2026-12-07）
+
+对 `poc_universal_commands.md` 中“更老版本不触发”的全部目标版本逐版本执行变异管道：参考版本取触发漏洞的版本，目标版本取未触发版本。LAME 使用 `./run_analysis.sh config_lame.py`，audiofile 使用 `./run_analysis.sh config_audiofile.py`，通过 `RETRO_CVE` / `RETRO_INPUT` / `RETRO_REF` / `RETRO_TGT` / `RETRO_PROGRAM` / `RETRO_COMMAND_FORMAT` / `RETRO_OUT_DIR` / `RETRO_ARTIFACT_DIR` 覆盖单次运行参数。
+
+- 日志：`results/<CVE>/<target>_mut.log`
+- 变异 PoC：`out/mutation/<CVE>/<target>/`
+- 逐任务结果：`results/mutation_sweep_lame_audiofile/merged_results.json`（原始 `results.jsonl`、`results2.jsonl`）
+- 为覆盖全部版本，本次对穷举阶段使用收紧预算，并在 rr replay 超过 300s 时终止并回退 GDB：
+  `RETROSCOPE_PAIR_PROBE_MAX=6`、`RETROSCOPE_EXTENDED_MAX=300`、`RETROSCOPE_EXTENDED_BUDGET=120`、`RETROSCOPE_FIELD_COMBO_MAX=128`。
+
+统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 3，FAIL 67（含 timeout 1；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
+
+- lame：CVE-2017-9412 → 3.97 SUCCESS（1 个 mutant）。
+- audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）。
+- CVE-2017-6833 → 0.3.5 timeout(2400s)；CVE-2018-13440、CVE-2025-50950、CVE-2019-13147 0.3.0-0.3.3 为 fork_not_reached（GDB record-full 限制）；其余多为 0 matching / NO_CRASH_MATCH。
+
+| 项目 | CVE | 参考版本(触发) | 目标版本(不触发) | 结果 | 说明 |
+|------|-----|---------------|-----------------|------|------|
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.2.7 | FAIL | 0 matching / NO_CRASH_MATCH（852s） |
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.3.0 | FAIL | 0 matching / NO_CRASH_MATCH（854s） |
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（855s） |
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（819s） |
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（854s） |
+| audiofile | CVE-2017-6827 | 0.3.6 | 0.3.4 | FAIL | 0 matching / NO_CRASH_MATCH（898s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.2.7 | FAIL | 0 matching / NO_CRASH_MATCH（848s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.3.0 | FAIL | 0 matching / NO_CRASH_MATCH（856s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（858s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（857s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（391s） |
+| audiofile | CVE-2017-6828 | 0.3.6 | 0.3.4 | FAIL | 0 matching / NO_CRASH_MATCH（395s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.2.7 | FAIL | 0 matching / NO_CRASH_MATCH（550s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.3.0 | FAIL | 0 matching / NO_CRASH_MATCH（539s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（118s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（540s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（53s） |
+| audiofile | CVE-2017-6829 | 0.3.6 | 0.3.4 | FAIL | 0 matching / NO_CRASH_MATCH（47s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.2.7 | FAIL | fork_not_reached（358s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.0 | FAIL | 0 matching / NO_CRASH_MATCH（262s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（264s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（263s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（260s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.4 | FAIL | 0 matching / NO_CRASH_MATCH（260s） |
+| audiofile | CVE-2017-6833 | 0.3.6 | 0.3.5 | FAIL | timeout(2400s) |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.2.7 | FAIL | 0 matching / NO_CRASH_MATCH（536s） |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.3.0 | FAIL | 0 matching / NO_CRASH_MATCH（562s） |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（548s） |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（548s） |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（542s） |
+| audiofile | CVE-2017-6837 | 0.3.6 | 0.3.4 | FAIL | 0 matching / NO_CRASH_MATCH（552s） |
+| audiofile | CVE-2017-6838 | 0.3.6 | 0.2.7 | FAIL | reference 在 ASan 下无内存错误签名（仅 UBSan 可见），ASan 变异无法判定；见 poc_universal_commands.md |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.2.7 | FAIL | fork_not_reached（9s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（29s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.1 | FAIL | fork_not_reached（29s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.2 | FAIL | fork_not_reached（29s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.3 | FAIL | fork_not_reached（28s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.4 | FAIL | fork_not_reached（29s） |
+| audiofile | CVE-2018-13440 | 0.3.6 | 0.3.5 | FAIL | 0 matching / NO_CRASH_MATCH（124s） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.2.7 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.2.7/0x14+0x15:-0x00-0x00:time:526`（共 4 个），target 复现 SEGV ulaw2linear_buf（g711.c:53） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（14s） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.1 | FAIL | fork_not_reached（14s） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.2 | FAIL | fork_not_reached（14s） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.3 | FAIL | fork_not_reached（14s） |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.4 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846`（共 82 个），target 复现 SEGV ulaw2linear_buf（G711.cpp:45） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.2.7 | FAIL | fork_not_reached（9s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（30s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.1 | FAIL | fork_not_reached（31s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.2 | FAIL | fork_not_reached（30s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.3 | FAIL | fork_not_reached（29s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.4 | FAIL | fork_not_reached（31s） |
+| audiofile | CVE-2025-50950 | 0.3.6 | 0.3.5 | FAIL | 0 matching / NO_CRASH_MATCH（120s） |
+| lame | CVE-2017-9412 | 3.99.5 | 3.97 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2017-9412/3.97/0x18:-0x22:time:0`，target 复现 stack-buffer-underflow unpack_read_samples（get_audio.c:868） |
+| lame | CVE-2017-9869 | 3.99.5 | 3.97 | FAIL | fork_not_reached（674s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.97 | FAIL | 0 matching / NO_CRASH_MATCH（130s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.98.2 | FAIL | 0 matching / NO_CRASH_MATCH（199s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.98.4 | FAIL | 0 matching / NO_CRASH_MATCH（337s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.99 | FAIL | fork_not_reached（1201s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.99.1 | FAIL | fork_not_reached（1201s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.99.2 | FAIL | fork_not_reached（1040s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.99.3 | FAIL | fork_not_reached（1040s） |
+| lame | CVE-2017-9871 | 3.99.5 | 3.99.4 | FAIL | fork_not_reached（1039s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.97 | FAIL | 0 matching（1002s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.98.2 | FAIL | 0 matching（864s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.98.4 | FAIL | 0 matching（527s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.99 | FAIL | 0 matching / NO_CRASH_MATCH（181s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.99.1 | FAIL | 0 matching / NO_CRASH_MATCH（104s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.99.2 | FAIL | 0 matching（31s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.99.3 | FAIL | 0 matching / NO_CRASH_MATCH（785s） |
+| lame | CVE-2017-9872 | 3.99.5 | 3.99.4 | FAIL | 0 matching / NO_CRASH_MATCH（791s） |
+
+说明:
+- SUCCESS 判定为目标版本在变异样本上复现参考崩溃（ASan 类型 + 最内层用户帧一致），并已人工复核：
+  - CVE-2017-9412/3.97 mutant `out/mutation/CVE-2017-9412/3.97/0x18:-0x22:time:0` → `stack-buffer-underflow unpack_read_samples`（get_audio.c:868），参考 3.99.5 为同函数 get_audio.c:1205。
+  - CVE-2019-13147/0.2.7 mutant `out/mutation/CVE-2019-13147/0.2.7/0x14+0x15:-0x00-0x00:time:526` → `SEGV ulaw2linear_buf`（g711.c:53），参考 0.3.6 为 G711.cpp:42。
+  - CVE-2019-13147/0.3.4 mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846` → `SEGV ulaw2linear_buf`（G711.cpp:45），参考同上。
+- `fork_not_reached` 表示目标 GDB trace 未到达 fork 点，管道退化为 format-field mutation，不能据此断言“不可变异”。
+- CVE-2017-6838/0.2.7 的唯一未触发原因是 WAVE_FORMAT_EXTENSIBLE 不支持；参考版本 0.3.6 在 ASan 下只有超大分配/OOM、无内存错误签名，故 ASan 变异无法判定，UBSan 结果见 `poc_universal_commands.md`。
+
+
 ## no-match 原因分类（按主因）
 
 统计口径: 主表 44 个 CVE；已删除的误判项不计；`INVALID`、`SKIP/未跑` 单列。分类按**主因**归类，可多因，但同一 CVE 只计一次主因。
