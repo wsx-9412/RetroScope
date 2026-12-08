@@ -98,7 +98,7 @@
 
 详见独立文档：
 
-`CVE-2016-10270_TIFFFetchNormalTag_analysis.md`
+`cve_analysis/CVE-2016-10270_TIFFFetchNormalTag_analysis.md`
 
 结论：3.9.5 与 4.0.7 的 `TIFFFetchNormalTag` 是 137 行 vs 678 行的大规模重写，包含新增 `recover`、typed reader、字段类型分派和错误恢复。原始 PoC 下两边在 `dp->tdir_count > 1` 处都为 1，真实差异是后续畸形 tag 的 recover/返回行为，不能靠单个输入偏移修正。
 

@@ -1,7 +1,7 @@
 # 剩余 no-match：是否存在与 CVE-2016-10270 相同的“函数语义重写”问题
 
 日期：2026-12-01  
-对照案例：`CVE-2016-10270_TIFFFetchNormalTag_analysis.md`
+对照案例：`cve_analysis/CVE-2016-10270_TIFFFetchNormalTag_analysis.md`
 
 ## 0. 判定口径
 
