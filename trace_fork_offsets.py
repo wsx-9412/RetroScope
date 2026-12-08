@@ -6376,7 +6376,7 @@ def run_field_combo_stage(binary, binary_ref, input_file, program_args,
               f'(target={binary} ref={binary_ref})')
         return results
 
-    def _run(bin_path, data):
+    def _run(bin_path, data, cap_rss=True):
         fd, tmp_path = tempfile.mkstemp(
             suffix=os.path.splitext(input_file)[1] or '.bin', prefix='mutate_',
             dir=_scratch_dir())
@@ -6386,9 +6386,13 @@ def run_field_combo_stage(binary, binary_ref, input_file, program_args,
                 f.write(data)
             cmd = [bin_path] + [_replace_input_arg(a, tmp_path, input_file)
                                 for a in program_args]
+            # The reference run must be allowed to make legitimate large
+            # allocations (some PoCs only crash after a >512MB allocation);
+            # the RSS cap is only meant to stop runaway target mutants.
+            run_env = _mutation_env(bin_path) if cap_rss else build_run_env(bin_path)
             proc = subprocess.run(cmd, capture_output=True, text=True,
                                   errors="replace", timeout=timeout,
-                                  env=_mutation_env(bin_path))
+                                  env=run_env)
             return proc.stdout + proc.stderr, proc.returncode
         except subprocess.TimeoutExpired:
             return '', -1
@@ -6400,7 +6404,7 @@ def run_field_combo_stage(binary, binary_ref, input_file, program_args,
             except Exception:
                 pass
 
-    ref_out, _ = _run(real_ref, original_data)
+    ref_out, _ = _run(real_ref, original_data, cap_rss=False)
     ref_sig = extract_crash_signature(ref_out)
     if ref_sig is None:
         print(f'  [!] {label} stage: reference binary produced no crash '
