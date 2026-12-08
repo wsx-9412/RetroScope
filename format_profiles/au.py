@@ -10,12 +10,10 @@ from .base import FormatProfile, read_int
 class AuProfile(FormatProfile):
     name = 'au'
 
-    # Do not put ``channels`` in COMBO_DOMAINS: its useful malformed
+    # Keep all fields generic (no COMBO_DOMAINS): the useful malformed
     # values are derived from the original 32-bit field (e.g. zeroing the
-    # high half), not from a small semantic set.
-    COMBO_DOMAINS: Dict[str, Any] = {
-        'encoding': [1, 2, 3, 4, 5, 6, 7, 27],
-    }
+    # high half of channels), not from a small semantic set.
+    COMBO_DOMAINS: Dict[str, Any] = {}
 
     @classmethod
     def detect(cls, data: bytes) -> bool:
