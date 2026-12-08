@@ -658,11 +658,11 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 - 为覆盖全部版本，本次对穷举阶段使用收紧预算，并在 rr replay 超过 300s 时终止并回退 GDB：
   `RETROSCOPE_PAIR_PROBE_MAX=6`、`RETROSCOPE_EXTENDED_MAX=300`、`RETROSCOPE_EXTENDED_BUDGET=120`、`RETROSCOPE_FIELD_COMBO_MAX=128`。
 
-统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 3，FAIL 67（含 timeout 1；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
+统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 7，FAIL 63（含 timeout 1；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
 
 - lame：CVE-2017-9412 → 3.97 SUCCESS（1 个 mutant）。
-- audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）。
-- CVE-2017-6833 → 0.3.5 timeout(2400s)；CVE-2018-13440、CVE-2025-50950 为 fork_not_reached（GDB record-full 限制）；CVE-2019-13147 0.3.0 仍 fork 不可达（目标在 `sfconvert.c:286` 申请约 3.2GB 后未走到 G711 即结束），0.3.1-0.3.3 在补 rr syscall 循环后 trace 已 ok，但自动回退到 `format.cpp:294` 且无输入偏移，仍 0 matching（补充：手工用 0.2.7 成功 mutant 的同一两字节修改 `0x14-0x15: 00 00` 在 0.3.0-0.3.3 上全部复现同一 `ulaw2linear_buf` SEGV，说明这些版本本身可变异，自动 FAIL 是 fork 选择问题）；其余多为 0 matching / NO_CRASH_MATCH。
+- audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）、0.3.0-0.3.3 SUCCESS（AU 格式字段回退，每个版本 2 个 mutant：`field:channels=24929`、`field:channels=65535`）。
+- CVE-2017-6833 → 0.3.5 timeout(2400s)；CVE-2018-13440、CVE-2025-50950 为 fork_not_reached（GDB record-full 限制）；CVE-2019-13147 0.3.0 fork 不可达，0.3.1-0.3.3 回退到无输入偏移的 `format.cpp:294`；补 AU 格式 profile 后，Step 6h 自动把 `channels` 从 `0x61616161` 改为 24929/65535，0.3.0-0.3.3 全部 SUCCESS（每版 2 个 mutant），无需硬编码 CVE/版本/offset；其余多为 0 matching / NO_CRASH_MATCH。
 
 | 项目 | CVE | 参考版本(触发) | 目标版本(不触发) | 结果 | 说明 |
 |------|-----|---------------|-----------------|------|------|
@@ -706,10 +706,10 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | audiofile | CVE-2018-13440 | 0.3.6 | 0.3.4 | FAIL | fork_not_reached（29s） |
 | audiofile | CVE-2018-13440 | 0.3.6 | 0.3.5 | FAIL | 0 matching / NO_CRASH_MATCH（124s） |
 | audiofile | CVE-2019-13147 | 0.3.6 | 0.2.7 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.2.7/0x14+0x15:-0x00-0x00:time:526`（共 4 个），target 复现 SEGV ulaw2linear_buf（g711.c:53） |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（9s）：目标在 sfconvert.c:286 申请约 3.2GB，未走到 G711.cpp:44 即结束；补 rr syscall 循环后仍无法命中 fork |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.1 | FAIL | 0 matching / NO_CRASH_MATCH（28s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.2 | FAIL | 0 matching / NO_CRASH_MATCH（28s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
-| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.3 | FAIL | 0 matching / NO_CRASH_MATCH（30s）：补 rr syscall 循环后 trace 已 ok，但 fork 自动回退到 format.cpp:294，输入偏移为空；原 G711.cpp:44 不可达 |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.0 | SUCCESS | AU 格式 profile 回退：`field:channels=24929`、`field:channels=65535`，均复现 SEGV ulaw2linear_buf；自动流程不再依赖不可达的 G711 fork |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.1 | SUCCESS | AU 格式 profile 回退：`field:channels=24929`、`field:channels=65535`，均复现 SEGV ulaw2linear_buf |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.2 | SUCCESS | AU 格式 profile 回退：`field:channels=24929`、`field:channels=65535`，均复现 SEGV ulaw2linear_buf |
+| audiofile | CVE-2019-13147 | 0.3.6 | 0.3.3 | SUCCESS | AU 格式 profile 回退：`field:channels=24929`、`field:channels=65535`，均复现 SEGV ulaw2linear_buf |
 | audiofile | CVE-2019-13147 | 0.3.6 | 0.3.4 | SUCCESS | SUCCESS：mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846`（共 82 个），target 复现 SEGV ulaw2linear_buf（G711.cpp:45） |
 | audiofile | CVE-2025-50950 | 0.3.6 | 0.2.7 | FAIL | fork_not_reached（9s） |
 | audiofile | CVE-2025-50950 | 0.3.6 | 0.3.0 | FAIL | fork_not_reached（30s） |
