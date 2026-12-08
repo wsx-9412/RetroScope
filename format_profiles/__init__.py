@@ -40,6 +40,7 @@ from .woff import FontProfile
 from .xml import XmlProfile
 from .wav import WavProfile
 from .aiff import AiffProfile
+from .au import AuProfile
 from .png import PngProfile
 from .elf import ElfProfile
 from .zip import ZipProfile
@@ -61,6 +62,7 @@ PROFILES = (
     ExrProfile,    # \x76\x2f\x31\x01
     WavProfile,    # RIFF....WAVE
     AiffProfile,   # FORM....AIFF/AIFC
+    AuProfile,     # .snd (Sun/NeXT au)
     Mp4Profile,    # ....ftyp
     XmlProfile,    # leading '<' (tolerant — keep last)
 )
