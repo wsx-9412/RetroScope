@@ -261,6 +261,16 @@ def harvest_flips(input_file):
     for f in fcr.get('flips') or []:
         add(f.get('changes'), 'field_combo')
 
+    # Semantic-group candidates that crash at a different target site are
+    # fork-flip seeds too; they crossed the first guard but not the whole
+    # reference chain.
+    sgr = d.get('tiff_semantic_group_results') or {}
+    for gname, gr in sgr.items():
+        if not isinstance(gr, dict):
+            continue
+        for f in gr.get('flips') or []:
+            add(f.get('changes'), f'tiff_semantic_group:{gname}')
+
     for off, info in (d.get('crash_results') or {}).items():
         if not isinstance(info, dict):
             continue

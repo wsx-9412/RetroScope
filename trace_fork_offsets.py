@@ -6557,6 +6557,19 @@ def run_field_combo_stage(binary, binary_ref, input_file, program_args,
                       f'-> {entry["crash"]["type"]} in '
                       f'{entry["crash"]["function"]}')
                 return True
+            # A target crash at a different site is a valid fork-flip
+            # seed: it reached new code but not the reference site.
+            entry['crash'] = {
+                'type': sig['type'],
+                'function': crash.get('function'),
+                'file': _path_basename(crash.get('file')),
+                'line': crash.get('line'),
+                'verdict': verdict,
+            }
+            results['flips'].append(entry)
+            print(f'    flip {name_hint}: {entry["values"]} '
+                  f'(target crash {entry["crash"]["function"]}: '
+                  f'{entry["crash"]["file"]}:{entry["crash"]["line"]})')
             return False
         if _behavior_signature(out) != base_beh or rc != base_rc:
             results['flips'].append(entry)
