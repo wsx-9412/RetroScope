@@ -1629,10 +1629,18 @@ try:
         # actually hit (bounded by DEADLINE / max stops).
         _rr_stops = 0
         while True:
-            gdb.execute("continue")
+            try:
+                gdb.execute("continue")
+            except Exception:
+                # inferior exited (or rr stopped without registers) before
+                # the fork breakpoint could be hit
+                break
             if fork_bp.hit_count >= IGNORE + 1:
                 break
-            _fn = func_name(cur_pc())
+            try:
+                _fn = func_name(cur_pc())
+            except Exception:
+                break
             if ("syscall_traced" in _fn or
                     "commit_raw_syscall" in _fn or
                     "__do_software_count" in _fn):
