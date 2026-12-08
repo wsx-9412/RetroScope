@@ -7,6 +7,7 @@
 | `CVE-2016-10270_TIFFFetchNormalTag_analysis.md` | 失败分析 | `TIFFFetchNormalTag` 语义重写、条件冲突、原始 PoC 变异边界 |
 | `CVE-2016-9572_EOF_decode_analysis.md` | 失败分析 | OpenJPEG 2.0 缺少 2.0.1 EOF/NEOC 处理，`Stream too short` 先于 `imagetopnm` |
 | `CVE-2017-14152_validation_fork_analysis.md` | 失败分析 | OpenJPEG 2.1 漏掉 `tdy` 第二处 resolution 校验；尺寸/像素数据需协调变异 |
+| `CVE-2017-14164_validation_fork_analysis.md` | 失败分析 | OpenJPEG 2.1 先定位到未执行的 Java wrapper；真实门禁仍是 `1 << numres` 的 `tdx/tdy` 校验 |
 | `CVE-2022-3627_case_study.md` | 对照案例 | 返回码守卫型 fork 的正确定位与单字节变异成功案例 |
 
 约定：
