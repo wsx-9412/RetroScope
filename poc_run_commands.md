@@ -438,6 +438,21 @@ PoC 来源: Debian bug #777161 附件 `test09.wav`（`https://bugs.debian.org/cg
 
 版本差异: 3.99.5 在 `fill_buffer_resample` 稳定触发 ASan SEGV；3.98.2/3.98.4 对该参考 PoC 在进入重采样前返回 rc=1，报 `Only 8, 16, 24 and 32 bit input files supported`，不崩溃。两版仍包含同一 `fill_buffer_resample`（3.98.2 `util.c:625`、3.98.4 `util.c:631`、3.99.5 `util.c:606`）；Hack-Me 的按版本公开 PoC（`CVE-2015-9101_3.98.2` / `CVE-2015-9101_3.98.4`）可在同版同函数触发，说明老版本代码路径存在，但本 CVE 的参考 PoC 不触发。
 
+2026-12-08 全版本复测：
+
+| 版本 | 原始 PoC 结果 | 崩溃位置 |
+|------|---------------|----------|
+| 3.97 | `fatal error during initialization`，不崩溃 | —（CVE 公告受影响范围从 3.98 起，3.97 不适用） |
+| 3.98.2 | `Only 8, 16, 24 and 32 bit input files supported`，不崩溃 | — |
+| 3.98.4 | 同上 | — |
+| 3.99-3.99.3 | SEGV | `fill_buffer_resample`（util.c:615） |
+| 3.99.4-3.99.5 | SEGV | `fill_buffer_resample`（util.c:606，参考） |
+
+变异复测（参考 3.99.5）：
+- 3.98.2：SUCCESS，Step 6h WAV 字段组合产生 32 个 matching（每版 33 个 mutant），target 复现 `SEGV fill_buffer_resample`（util.c:625）。
+- 3.98.4：SUCCESS，同上，target 复现 `SEGV fill_buffer_resample`（util.c:631）。
+- 3.97：FAIL（0 matching；目标初始化即 `fatal error during initialization`，负采样率被拒绝，3.97 不在 CVE 公告受影响范围内）。
+
 
 ### CVE-2017-9872
 
@@ -627,7 +642,9 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | libredwg | CVE-2026-15520 | 0.13.4 | 0.13.3 | FAIL | 0 matching / NO_CRASH_MATCH（338s） |
 | audiofile | CVE-2019-13147 | 0.3.5-0.3.6 | 0.2.7-0.3.4 | SUCCESS（全目标） | 0.2.7、0.3.4 走 fork 变异；0.3.0-0.3.3 走 AU 格式字段回退（channels=24929/65535）；全目标版本明细见“lame/audiofile 全老版本变异复测（2026-12-07）” |
 | libsndfile | CVE-2024-50612 | 1.0.27 | 1.0.26 | FAIL | 0 matching / NO_CRASH_MATCH（60s） |
-| lame | CVE-2015-9101 | 3.99.5 | 3.98.4 | SUCCESS | 3043 matching；ref crash fill_buffer_resample util.c:606 |
+| lame | CVE-2015-9101 | 3.99.5 | 3.98.4 | SUCCESS | 2026-12-08 复测：Step 6h WAV 字段组合 32 matching / 33 mutants；target 复现 SEGV fill_buffer_resample util.c:631 |
+| lame | CVE-2015-9101 | 3.99.5 | 3.98.2 | SUCCESS | Step 6h WAV 字段组合 32 matching / 33 mutants；target 复现 SEGV fill_buffer_resample util.c:625 |
+| lame | CVE-2015-9101 | 3.99.5 | 3.97 | FAIL | 0 matching；目标初始化即 fatal error during initialization，3.97 不在公告受影响范围 |
 | lame | CVE-2017-9872 | 3.99.5 | 3.98.4 | FAIL | trace 202441 事件，分析超时(>15min)；全目标版本（3.97-3.99.4）复测仍全部 FAIL，见下节 |
 | lame | CVE-2017-9412 | 3.99.5 | 3.97 | SUCCESS | mutant `out/mutation/CVE-2017-9412/3.97/0x18:-0x22:time:0`；target 复现 `stack-buffer-underflow unpack_read_samples`（get_audio.c:868），详见下节 |
 | jasper | CVE-2017-5505 | 1.900.27 | 1.900.24 | FAIL | 0 matching / NO_CRASH_MATCH（63s） |
