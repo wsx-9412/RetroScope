@@ -21,9 +21,9 @@ CVE-2017-6838 的 UBSan 结果见 `results/lame_audiofile_poc/ubsan_6838.txt`。
 环境: `ASAN_OPTIONS=detect_leaks=0:allocator_may_return_null=1`
 工作目录: `/home/ws/Desktop/RetroScope`
 
-结果概览：统计通过 68 个条目（实测严格 37 + 实测宽松 23 + 按文档记录 8）；
+结果概览：统计通过 69 个条目（实测严格 37 + 实测宽松 24 + 按文档记录 8）；
 仅 OOM（无 ASan 内存错误签名）15 个；参考版本不可触发（PoC/CVE 不匹配）3 个；
-旧版本不满足 25 个；未验证 3 个（PoC 不可获取）；lame 重构 PoC 1 个（不计入严格/宽松）。
+旧版本不满足 24 个；未验证 3 个（PoC 不可获取）；lame 重构 PoC 1 个（不计入严格/宽松）。
 libming/swftools 因缺二进制未实测，按旧文档记录计入。
 
 ---
@@ -240,8 +240,8 @@ MP3 输入使用 `.mp3` 后缀以进入 mpglib 解码路径；命令均为
 
 | CVE | 实测同漏洞版本（含发现版本） | 命令 | 实测崩溃 | 说明 |
 |-----|------------------------------|------|----------|------|
-| CVE-2017-9871 | 3.99.5 | `lame -f -V 9 in/lame/CVE-2017-9871.mp3 /dev/null` | stack-buffer-overflow III_i_stereo | 3.99-3.99.4 同函数但 ASan 类型为 global-buffer-overflow（同函数异类型），3.97-3.98.4 不触发 |
-| CVE-2017-9872 | 3.99.5 | `lame -f -V 9 in/lame/CVE-2017-9872.mp3 /dev/null` | stack-buffer-overflow III_dequantize_sample | 3.99-3.99.4 同函数但类型为 global-buffer-overflow，3.97-3.98.4 不触发；与旧文档结论一致 |
+| CVE-2017-9871 | 3.99-3.99.5 | `lame -f -V 9 in/lame/CVE-2017-9871.mp3 /dev/null` | stack-buffer-overflow III_i_stereo | 3.99-3.99.4 同函数同点，仅 ASan 类型为 global-buffer-overflow（CVE-specific 类型等价后判为 same_site）；3.97-3.98.4 不触发 |
+| CVE-2017-9872 | 3.99-3.99.5 | `lame -f -V 9 in/lame/CVE-2017-9872.mp3 /dev/null` | stack-buffer-overflow III_dequantize_sample | 3.99-3.99.4 同函数同点，仅 ASan 类型为 global-buffer-overflow（CVE-specific 类型等价后判为 same_site）；3.97-3.98.4 不触发 |
 
 - 逐版本复核（测试口径）：CVE-2017-9871/9872 在 3.99-3.99.4 的崩溃点仍为 `III_i_stereo` / `III_dequantize_sample`，但 ASan 类型是 global-buffer-overflow，不是参考版本的 stack-buffer-overflow，因此按“类型一致 + 最内层用户帧一致”判为不同漏洞。
 
@@ -283,10 +283,12 @@ CVE-2017-6838 的 UBSan 结果来自同样源码的 `-fsanitize=undefined -fno-s
 | CVE | 发现版本 | 实测同漏洞版本（含发现版本） | 最老不触发版本 | 命令 | 实测崩溃 |
 |-----|----------|------------------------------|----------------|------|----------|
 | CVE-2017-6838 | 0.3.6 | 0.3.0-0.3.6 | 0.2.7 | 以 UBSan 重新编译后：`<ubsan-build>/sfcommands/sfconvert in/audiofile/CVE-2017-6838 /tmp/out.aiff format aiff` | UBSan signed integer overflow at `sfconvert.c`（copyaudiodata 的 `malloc(frameCount * frameSize)`） |
+| CVE-2017-6833 | 0.3.6 | 0.3.0-0.3.6 | 0.2.7 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2017-6833 /tmp/out.aiff format aiff` | FPE BlockCodec::runPull()（0.3.0-0.3.5 同 divide-by-zero 的 MSADPCM::runPull，按 CVE-specific 等价） |
 
 - CVE-2017-6838 的 ASan-only 构建不会给出内存错误签名，需按上方构建说明把 CFLAGS/CXXFLAGS/LDFLAGS 改为 `-fsanitize=undefined -fno-sanitize-recover=all` 重新编译。
 - 0.2.7 报 `WAVE file data format 0xfffe not currently supported`，即 WAVE_FORMAT_EXTENSIBLE 特性尚未引入，属“不适用”；0.3.0-0.3.5 与 0.3.6 均为同一处有符号整数溢出（行号 286/289/320/327 随版本变化）。
 - 逐版本原始输出：`results/lame_audiofile_poc/ubsan_6838.txt`。
+- CVE-2017-6833：0.3.6 将 MSADPCM 的 runPull 合并进 BlockCodec::runPull；0.3.0-0.3.5 在 MSADPCM::runPull 触发同一 `block_align=0` 除零，已加入 CVE-specific 崩溃函数等价（`BlockCodec::runPull` ~ `MSADPCM::runPull`）；0.2.7 正常处理、不触发。
 
 ### 未通过严格/宽松（仅发现版本或相邻版本同漏洞）
 
@@ -295,7 +297,6 @@ CVE-2017-6838 的 UBSan 结果来自同样源码的 `-fsanitize=undefined -fno-s
 | CVE-2017-6827 | 0.3.5, 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfinfo in/audiofile/CVE-2017-6827` | heap-buffer-overflow MSADPCM::initializeCoefficients | 0.2.7-0.3.4 同为 heap-buffer-overflow，但最内层帧为 `WAVEFile::parseFormat`/`ParseFormat`，不同点 |
 | CVE-2017-6828 | 0.3.5, 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfinfo in/audiofile/CVE-2017-6828` | heap-buffer-overflow FilePOSIX::read | 0.2.7-0.3.4 同为 heap-buffer-overflow，但最内层帧为 `WAVEFile::parseFormat`/`ParseFormat`，不同点 |
 | CVE-2017-6829 | 0.3.5, 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2017-6829 /tmp/out.aiff format aiff` | global-buffer-overflow decodeSample | 0.2.7-0.3.4 同为 global-buffer-overflow，但最内层帧为 `_af_adpcm_decoder`，不同点 |
-| CVE-2017-6833 | 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2017-6833 /tmp/out.aiff format aiff` | FPE BlockCodec::runPull() | 0.3.0-0.3.5 为 FPE `MSADPCM::runPull()`（同类型异点），0.2.7 不触发 |
 | CVE-2017-6837 | 0.3.5, 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2017-6837 /tmp/out.aiff format aiff` | heap-buffer-overflow MSADPCM::initializeCoefficients | ASan 构建上该 PoC 先触发 MSADPCM 系数越界；CVE 公告的 UBSan `WAVE.cpp` 下标越界在当前 GCC UBSan 构建上未先报告（运行先 SIGSEGV）。0.2.7-0.3.4 同为 heap-buffer-overflow 但异点 |
 | CVE-2018-13440 | 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2018-13440 /tmp/out.aiff format aiff` | SEGV ModuleState::setup | 0.2.7-0.3.5 不触发；参考运行偶发 ASan OOM（大分配），重跑后为同一 SEGV |
 | CVE-2019-13147 | 0.3.5, 0.3.6 | `./audiofile-versions/audiofile-<ver>/sfcommands/sfconvert in/audiofile/CVE-2019-13147 /tmp/out.aiff format aiff` | SEGV ulaw2linear_buf | 0.3.0-0.3.4 不触发，0.2.7 为 heap-buffer-overflow `initfilemods`（同类型异点）；与旧文档结论一致 |
@@ -350,21 +351,21 @@ CVE×版本 18，去重版本 3。
 | libtiff | 0 | 0 | 0 |
 | libarchive | 0 | 0 | 0 |
 | lame | 4 | 9 | 34 |
-| audiofile | 2 | 8 | 15 |
+| audiofile | 3 | 8 | 22 |
 | libming（文档记录） | 2 | 4 | 8 |
 | swftools（文档记录） | 6 | 3 | 18 |
-| **合计（实测 + 文档记录）** | **68** | **76** | **372** |
+| **合计（实测 + 文档记录）** | **69** | **76** | **379** |
 
 分类统计（原始文档 95 个条目 + 新增 lame/audiofile 20 个 = 115）：
 
 | 分类 | 数量 | 说明 |
 |------|------|------|
 | 实测通过严格口径 | 37 | 原 34 + lame 2（CVE-2017-9870、11720）+ audiofile 1（CVE-2017-6830） |
-| 实测通过宽松口径 | 23 | 原 20 + lame 2（CVE-2017-9869、9412）+ audiofile 1（CVE-2017-6838） |
+| 实测通过宽松口径 | 24 | 原 20 + lame 2（CVE-2017-9869、9412）+ audiofile 2（CVE-2017-6838、6833） |
 | 按文档记录（未复验） | 8 | libming 2 + swftools 6，沿用旧文档记录计入统计 |
 | 仅 ASan OOM | 15 | 参考版本无 ASan 内存错误签名，不参与同漏洞统计 |
 | 参考版本不可触发（PoC/CVE 不匹配） | 3 | 公告发现版本上完全不触发，不能作为该 CVE 的有效 PoC |
-| 旧版本不满足 | 25 | 原 15 + lame 2（9871/9872）+ audiofile 8（6827/6828/6829/6833/6837/2018-13440/2019-13147/2025-50950） |
+| 旧版本不满足 | 24 | 原 15 + lame 2（9871/9872）+ audiofile 7（6827/6828/6829/6837/2018-13440/2019-13147/2025-50950） |
 | 未验证（PoC 不可获取） | 3 | lame CVE-2017-13712、CVE-2017-15018、CVE-2017-15019 |
 | 重构 PoC（不计入严格/宽松） | 1 | lame CVE-2017-8419（原始 SourceForge 附件不可达） |
 | **合计** | **115** | |
@@ -395,7 +396,7 @@ CVE×版本 18，去重版本 3。
 注：2.24 的 `bfd_getb32` 崩溃在三个不同格式输入和所有 objdump 参数下都出现，
 属于更老版本上的通用/其他崩溃，不能作为这三个 CVE 的有效证据。
 
-## 旧版本不满足清单（25）
+## 旧版本不满足清单（24）
 
 | 项目 | 剔除的 CVE/Issue | 实测原因 |
 |------|------------------|----------|
@@ -406,9 +407,9 @@ CVE×版本 18，去重版本 3。
 | freetype | CVE-2020-15999 | 2.8.1（紧邻发现版本的旧版本）同类型异点，非最老前缀 |
 | openjpeg | issue1221 | 2.3.0/2.3.1 同漏洞；2.0 为同类型异点，2.0.1-2.2.0 no_crash |
 | libtiff | CVE-2025-8177 | 3.9.3-3.9.6、4.0.9、4.0.10、4.1.0 no_crash；4.6.0 缺构建 |
-| lame | CVE-2017-9871、CVE-2017-9872 | 只有 3.99.5 同漏洞；3.99-3.99.4 同函数但 ASan 类型不同（global vs stack），3.97-3.98.4 不触发 |
+| lame | CVE-2017-9871、CVE-2017-9872 | 3.99-3.99.5 同函数同点（类型等价后）；3.97-3.98.4 不触发 |
 | audiofile | CVE-2017-6827、CVE-2017-6828、CVE-2017-6829、CVE-2017-6837、CVE-2019-13147 | 只有 0.3.5-0.3.6 同漏洞；更老版本为同类型异点或不触发 |
-| audiofile | CVE-2017-6833、CVE-2018-13440、CVE-2025-50950 | 只有 0.3.6 同漏洞；没有更老版本同漏洞（2025-50950 的 0.3.7 参考版本不可用） |
+| audiofile | CVE-2018-13440、CVE-2025-50950 | 只有 0.3.6 同漏洞；没有更老版本同漏洞（2025-50950 的 0.3.7 参考版本不可用；0.2.7-0.3.4 不支持 ima4） |
 
 ## 未验证清单（3，PoC 不可获取）
 

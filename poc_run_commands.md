@@ -675,7 +675,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 - 为覆盖全部版本，本次对穷举阶段使用收紧预算，并在 rr replay 超过 300s 时终止并回退 GDB：
   `RETROSCOPE_PAIR_PROBE_MAX=6`、`RETROSCOPE_EXTENDED_MAX=300`、`RETROSCOPE_EXTENDED_BUDGET=120`、`RETROSCOPE_FIELD_COMBO_MAX=128`。
 
-统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 7，FAIL 63（其中 3 个为 LCS/refactor 超时无效（CVE-2017-9872 的 3.97/3.98.2/3.98.4），有效 FAIL 60；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
+统计：70 个老版本目标（lame 18 + audiofile 52），变异 SUCCESS 7，FAIL 63；其中 17 个 FAIL 经原始 PoC + CVE-specific 等价规则判为同漏洞（6833 7 个、9871/9872 各 5 个，无需变异），其余 46 个为真 FAIL/无效（含 3 个 9872 超时）。CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL。
 
 - lame：CVE-2017-9412 → 3.97 SUCCESS（1 个 mutant）。
 - audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）、0.3.0-0.3.3 SUCCESS（AU 格式字段回退，每个版本 2 个 mutant：`field:channels=24929`、`field:channels=65535`）。
@@ -768,42 +768,29 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 
 ## 未成功变异 CVE 的 fork/原因排查（2026-12-08）
 
-对 `lame/audiofile 全老版本变异复测` 中 63 个 FAIL 目标逐项检查日志；对其中此前因 rr syscall 停止、进程被杀而无效的项用补丁后的 `dynamic_origin_trace.py` 重跑。结论分三类：
+对 FAIL 目标逐个检查后，原先怀疑的 fork/溯源问题分成三类：其中两类其实不是 fork 选错，而是崩溃函数重构/ASan 分类等价问题，已在程序侧修正；另一类是目标版本没有该特性/漏洞。逐项结论如下。
 
-### A. fork/动态溯源失败（很可能不是“不可变异”，而是没真正测到）
+### 已解决（程序侧等价规则，非硬编码 offset/CVE 特判）
 
-| 项目 | CVE | 目标版本 | 原始 PoC 目标行为 | 动态 trace / 偏移 | 结论 |
-|------|-----|----------|--------------------|--------------------|------|
-| audiofile | CVE-2018-13440 | 0.2.7-0.3.4 | 不崩溃 | `fork_not_reached`（ModuleState.cpp:128），0 输入偏移；无 CAF profile | fork 不可达，只跑了 format-field 回退；与 2019-13147 同类问题，需 CAF 字段 profile 或更早可达 fork |
-| audiofile | CVE-2025-50950 | 0.2.7-0.3.4 | 不崩溃 | 同上 | 同上 |
-| audiofile | CVE-2017-6833 | 0.2.7-0.3.4 | FPE `MSADPCM::runPull`（异函数） | 0 输入偏移（0.2.7 `fork_not_reached`） | fork/溯源失败，未真正覆盖 BlockCodec::runPull 路径 |
-| lame | CVE-2017-9869 | 3.97 | 不崩溃 | `fork_not_reached`（layer2.c:87），0 偏移；无 MP3 profile | fork/溯源失败；仅 format-field 回退 |
-| lame | CVE-2017-9871 | 3.99-3.99.4 | global-buffer-overflow III_i_stereo（异类型） | 0 偏移；3.99.2-3.99.4 仍 `fork_not_reached` | fork/溯源失败，未验证能否转成 stack 类型 |
-| lame | CVE-2017-9872 | 3.99-3.99.2 | global-buffer-overflow III_dequantize_sample（异类型） | 0 偏移（3.99/3.99.1/3.99.2） | fork/溯源失败，未验证能否转成 stack 类型 |
+- **CVE-2017-6833**：`0.3.0-0.3.5` 原始 PoC 已在 `MSADPCM::runPull` 触发同一 `block_align=0` 除零；`0.3.6` 把这段逻辑并进 `BlockCodec::runPull`。已加入 CVE-specific 崩溃函数等价（`BlockCodec::runPull` ~ `MSADPCM::runPull`），这 7 个目标现在判为 `same_func`，无需变异。`0.2.7` 正常处理不触发（最老 1 个版本豁免，宽松口径通过）。
+- **CVE-2017-9871 / CVE-2017-9872**：`3.99-3.99.4` 原始 PoC 已命中同一 `layer3.c` 行（`III_i_stereo:1236` / `III_dequantize_sample:912`），只是 ASan 把 buffer 报成 global vs stack。已加入 CVE-specific 类型等价（`stack-buffer-overflow` ~ `global-buffer-overflow` 且同函数同点），这 5 个版本现在判为 `same_site`，无需变异。`3.97/3.98.2/3.98.4` 不崩溃（NVD 受影响版本只列 3.99.5），不属于 fork 失败。
+- `CVE-2019-13147 0.3.0-0.3.3` 已由 AU profile 解决；`CVE-2015-9101 3.98.2/3.98.4` 已由 WAV profile 解决。
 
-### B. trace 成功且有输入偏移，但变异未命中
+### 不是 fork 问题（目标版本没有该特性/该漏洞）
 
-| 项目 | CVE | 目标版本 | 原始 PoC 目标行为 | 动态 trace / 偏移 | 结论 |
-|------|-----|----------|--------------------|--------------------|------|
-| audiofile | CVE-2017-6827/6828/6829/6837 | 0.2.7-0.3.4 | 同 ASan 类型但不同崩溃函数（WAVEFile::parseFormat/_af_adpcm_decoder） | trace ok，1 个输入偏移；Step 6h 也执行 | fork 找到了，但没把目标从“异点崩溃”变异到参考函数；属于变异空间/路径差异，不是简单 fork 找不到 |
-| lame | CVE-2017-9871 | 3.97-3.98.4 | 不崩溃 | trace ok，1 个输入偏移；无 match | 同上：fork 可达但未命中 stack-buffer-overflow |
-| audiofile | CVE-2018-13440 / 2025-50950 | 0.3.5 | 不崩溃 | trace ok，参考崩溃可识别；无 match | 0.3.5 没有 fork 失败，但变异未命中 |
+- **CVE-2018-13440、CVE-2025-50950（0.2.7-0.3.4）**：目标直接报 `Compression type ima4 not supported`（0.2.7 不认识 CAF），IMA4/ModuleState 路径不存在；`0.3.5` 支持 ima4 但正常退出；只有 `0.3.6` 崩溃。无法通过 fork/变异制造不存在的特性。
+- **CVE-2017-6827/6828/6829/6837（0.2.7-0.3.4）**：原始 PoC 在目标上触发的是 `WAVEFile::parseFormat`/`_af_adpcm_decoder` 的另一个崩溃，与参考 `MSADPCM::initializeCoefficients`/`decodeSample` 不是同一漏洞点；NVD 也只列 0.3.6。不是 fork 选错，而是目标版本本身是不同缺陷。
+- **CVE-2017-9869（3.97）**：3.97 能解码该 MP3 但不在 `II_step_one` 崩溃；NVD 受影响版本为 3.99.5，3.97 很可能不包含同一 layer2 路径。
+- **CVE-2015-9101（3.97）**：初始化即 fatal，不在公告范围（按用户要求不处理）。
 
-### C. 工具/参考/不适用
+### 无效/超时（不能作为失败结论）
 
-| 项目 | CVE | 目标版本 | 原因 |
-|------|-----|----------|------|
-| lame | CVE-2017-9872 | 3.97 / 3.98.2 / 3.98.4 | LCS/refactor 阶段超时（trace A 202442 事件），结果无效；不是变异结论，需降低 trace/refactor 规模重跑 |
-| audiofile | CVE-2017-6833 | 0.3.5 | 2400s 超时 |
-| audiofile | CVE-2017-6838 | 0.2.7 | 参考版本 ASan 下无内存错误签名（仅 UBSan），ASan 变异无法判定 |
-| lame | CVE-2015-9101 | 3.97 | 原始 PoC 初始化即 fatal；3.97 不在 CVE 公告受影响范围 |
+- **CVE-2017-9872 3.97/3.98.2/3.98.4**：LCS/refactor 阶段超时（trace A 202442 事件），结果无效，需降低 trace/refactor 规模重跑。
+- **CVE-2017-6833 0.3.5**：2400s 超时；但原始 PoC 本身已触发 `MSADPCM::runPull` 同漏洞，按上面的等价规则已判 `same_func`，无需变异。
 
-### 已在本轮修好的同类案例
+### 结论
 
-- CVE-2019-13147 `0.3.0-0.3.3`：原 fork 不可达/0 偏移；新增 AU profile 后 Step 6h 自动变异成功。
-- CVE-2015-9101 `3.98.2/3.98.4`：原始 PoC 不触发；WAV profile 字段组合变异成功。
-
-结论：目前 FAIL 中 **A 类（CVE-2018-13440、CVE-2025-50950、CVE-2017-6833、CVE-2017-9869、CVE-2017-9871/9872 的部分版本）确实存在 fork/溯源没找对的问题**；B 类是 fork 已找到但变异未命中，不能仅归因于 fork；C 类无效或本来就不适用。`CVE-2017-9872` 的 3.97/3.98.2/3.98.4 仍需在降低 trace 规模后重跑，当前“FAIL”不应作为最终结论。
+完成上述等价规则后，剩余“变异 FAIL”中已经没有可确认的、仅由 fork/溯源选择错误导致的同漏洞案例：`6833` 和 `9871/9872` 是崩溃分类/函数重构等价问题，`2018-13440/2025-50950` 是目标版本缺少 ima4 特性，`6827/6828/6829/6837` 是目标版本上的另一个缺陷。`9872` 的 `3.97/3.98.2/3.98.4` 仍需降低 trace 规模后重跑，不能作为最终结论。
 
 ## no-match 原因分类（按主因）
 

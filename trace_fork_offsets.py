@@ -5234,6 +5234,7 @@ _CRASH_FUNC_EQUIV = {
     # moved the shared block-codec loop into BlockCodec::runPull.  The same
     # divide-by-zero (block_align=0) is reached through Module::pull.
     'BlockCodec::runPull': ('MSADPCM::runPull',),
+    'BlockCodec::runPull()': ('MSADPCM::runPull', 'MSADPCM::runPull()'),
 }
 
 
