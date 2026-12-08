@@ -5230,6 +5230,10 @@ _CRASH_FUNC_EQUIV = {
     # libtiff < 4.0 writes the ColorMap via TIFFWriteShortTable; 4.0 split
     # the per-tag writers and renamed the path TIFFWriteDirectoryTagColormap.
     'TIFFWriteDirectoryTagColormap': ('TIFFWriteShortTable',),
+    # audiofile < 0.3.6 had a MSADPCM-specific runPull override; 0.3.6
+    # moved the shared block-codec loop into BlockCodec::runPull.  The same
+    # divide-by-zero (block_align=0) is reached through Module::pull.
+    'BlockCodec::runPull': ('MSADPCM::runPull',),
 }
 
 
@@ -5305,6 +5309,22 @@ _CVE_CRASH_PROFILES = {
         'alloc_jaccard': 0.5,
     },
 }
+
+_CVE_TYPE_EQUIV = {
+    # Same source line/function and same input; only the ASan allocation
+    # class differs because xr moved from a global/mpglib buffer to a stack
+    # buffer between 3.99.x builds.  Not a different defect.
+    'CVE-2017-9871': {frozenset(('stack-buffer-overflow',
+                                'global-buffer-overflow'))},
+    'CVE-2017-9872': {frozenset(('stack-buffer-overflow',
+                                'global-buffer-overflow'))},
+}
+
+def _cve_types_compatible(cve_id, ref_type, tgt_type):
+    pairs = _CVE_TYPE_EQUIV.get((cve_id or '').upper())
+    if not pairs:
+        return False
+    return frozenset((ref_type, tgt_type)) in pairs
 
 _ACTIVE_CVE_ID = None
 
@@ -5504,10 +5524,12 @@ def compare_crash_signatures(ref_sig, tgt_sig, cve_id=None):
     """
     if ref_sig is None or tgt_sig is None:
         return None, "no crash signature to compare"
-    if not _crash_types_compatible(ref_sig["type"], tgt_sig["type"]):
+    _cve = (cve_id or _ACTIVE_CVE_ID or '').upper()
+    if not _crash_types_compatible(ref_sig["type"], tgt_sig["type"]) \
+            and not _cve_types_compatible(_cve, ref_sig["type"],
+                                          tgt_sig["type"]):
         return None, (f"type differs: ref={ref_sig['type']} "
                       f"target={tgt_sig['type']}")
-    _cve = (cve_id or _ACTIVE_CVE_ID or '').upper()
     if _cve:
         _ok, _why = _cve_crash_match(_cve, ref_sig, tgt_sig)
         if _ok:

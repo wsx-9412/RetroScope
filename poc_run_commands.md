@@ -675,7 +675,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 - 为覆盖全部版本，本次对穷举阶段使用收紧预算，并在 rr replay 超过 300s 时终止并回退 GDB：
   `RETROSCOPE_PAIR_PROBE_MAX=6`、`RETROSCOPE_EXTENDED_MAX=300`、`RETROSCOPE_EXTENDED_BUDGET=120`、`RETROSCOPE_FIELD_COMBO_MAX=128`。
 
-统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 7，FAIL 63（含 timeout 1；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
+统计：70 个老版本目标（lame 18 + audiofile 52），SUCCESS 7，FAIL 63（其中 3 个为 LCS/refactor 超时无效（CVE-2017-9872 的 3.97/3.98.2/3.98.4），有效 FAIL 60；CVE-2017-6838/0.2.7 因参考版本在 ASan 下无内存错误签名，仅能由 UBSan 判定，单列为 FAIL）。
 
 - lame：CVE-2017-9412 → 3.97 SUCCESS（1 个 mutant）。
 - audiofile：CVE-2019-13147 → 0.2.7 SUCCESS（4 个 mutant）、0.3.4 SUCCESS（82 个 mutant）、0.3.0-0.3.3 SUCCESS（AU 格式字段回退，每个版本 2 个 mutant：`field:channels=24929`、`field:channels=65535`）。
