@@ -625,7 +625,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
 | libredwg | CVE-2026-9605 | 0.13.4 | 0.13.3 | FAIL | 0 matching / NO_CRASH_MATCH（216s） |
 | libredwg | CVE-2026-15184 | 0.13.4 | 0.12.5 | FAIL | 0 matching / NO_CRASH_MATCH（396s） |
 | libredwg | CVE-2026-15520 | 0.13.4 | 0.13.3 | FAIL | 0 matching / NO_CRASH_MATCH（338s） |
-| audiofile | CVE-2019-13147 | 0.3.5-0.3.6 | 0.2.7-0.3.4 | SUCCESS（0.2.7、0.3.4）/ FAIL | 0.2.7 与 0.3.4 变异成功；0.3.0-0.3.3 fork_not_reached；全目标版本明细见“lame/audiofile 全老版本变异复测（2026-12-07）” |
+| audiofile | CVE-2019-13147 | 0.3.5-0.3.6 | 0.2.7-0.3.4 | SUCCESS（全目标） | 0.2.7、0.3.4 走 fork 变异；0.3.0-0.3.3 走 AU 格式字段回退（channels=24929/65535）；全目标版本明细见“lame/audiofile 全老版本变异复测（2026-12-07）” |
 | libsndfile | CVE-2024-50612 | 1.0.27 | 1.0.26 | FAIL | 0 matching / NO_CRASH_MATCH（60s） |
 | lame | CVE-2015-9101 | 3.99.5 | 3.98.4 | SUCCESS | 3043 matching；ref crash fill_buffer_resample util.c:606 |
 | lame | CVE-2017-9872 | 3.99.5 | 3.98.4 | FAIL | trace 202441 事件，分析超时(>15min)；全目标版本（3.97-3.99.4）复测仍全部 FAIL，见下节 |
@@ -744,6 +744,7 @@ PoC 来源: pcre2 官方回归测试 `testdata/testinput6` 末尾用例（fix co
   - CVE-2019-13147/0.3.4 mutant `out/mutation/CVE-2019-13147/0.3.4/0x14:-0x3f:time:1846` → `SEGV ulaw2linear_buf`（G711.cpp:45），参考同上。
 - 补充（2026-12-08）：CVE-2019-13147 的 `0.3.0-0.3.3` 并非不可变异。用 `0.2.7` 成功 mutant 的同一处两字节修改 `0x14-0x15: 00 00`（`out/mutation/CVE-2019-13147/manual/0x14-0x15:-0x00-0x00`），在 `0.3.0/0.3.1/0.3.2/0.3.3` 上均复现 `SEGV ulaw2linear_buf`（G711.cpp:45）。这说明自动流程 FAIL 的原因是 fork 选择：`0.3.0` 选中不可达的 `G711.cpp:44`，`0.3.1-0.3.3` 回退到无输入偏移的 `format.cpp:294`；真正由文件 offset `0x14`（channelCount）控制的早期决策没有被选中。
 - 进一步强制正确 fork（`--fork-spec NeXT.cpp:203 --variables channelCount`）复测 0.3.0：动态 trace 能成功命中，但 provenance 把 `channelCount` 映射到文件 offset `0x28`（输入只有 24 字节，实际字段在 `0x14`），因此自动变异仍改不到正确字节；同一 PoC 手工改 `0x14-0x15: 00 00` 则可复现 `ulaw2linear_buf` SEGV。说明除了 fork 选择，动态 read offset 记账在这个 NeXT 头读取路径上也有误。
+- 2026-12-08 自动修复（不硬编码 CVE/版本/offset）：新增 `format_profiles/au.py`（Sun/NeXT `.snd` 头，`channels` 字段；`value_domain` 从原值派生 `value & 0xFFFF` 等），并修正 `run_field_combo_stage` 的参考运行不再受 512MB ASan RSS cap 限制（该 cap 仅用于防止目标 mutant 失控）。这样 fork 不可达时 Step 6h 会自动把 `channels` 改成 24929/65535，0.3.0-0.3.3 全部 SUCCESS。AU profile 只匹配 `.snd`，不影响其他格式/CVE；参考运行 RSS 调整只影响参考崩溃签名采集，不改变已成功 CVE 的 mutant。
 - `dynamic_origin_trace.py` 已补 rr syscall 循环（遇到 `syscall_traced` / `commit_raw_syscall` 继续，直到 fork 或 inferior 退出）。CVE-2019-13147 0.3.1-0.3.3 的 trace 失败已消除，但原 PoC 让目标在 `copyaudiodata` 大分配处提前结束，走不到 `G711.cpp:44` 崩溃路径；自动回退的 `format.cpp:294` 又没有输入来源偏移，因此仍 no-match。0.3.0 仍在到达 fork 前退出。
 - CVE-2017-6838/0.2.7 的唯一未触发原因是 WAVE_FORMAT_EXTENSIBLE 不支持；参考版本 0.3.6 在 ASan 下只有超大分配/OOM、无内存错误签名，故 ASan 变异无法判定，UBSan 结果见 `poc_universal_commands.md`。
 
