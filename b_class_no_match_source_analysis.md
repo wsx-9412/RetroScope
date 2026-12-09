@@ -851,7 +851,7 @@ bit_convert_TU (const BITCODE_TU restrict wstr)
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 0.13、0.13.3 | 函数 hash 与参考相同（`342b6ef011d7`）；DWG read error 先拒绝，GDB 未命中 | **C**（M 次要：路径/GDB 未展开） |
+| 0.13、0.13.3 | `bit_convert_TU` 与 reference 基本相同；但 target 在 DWG read error `0x477` 提前失败，未到 `print_match`；fork bits.c:2761 未命中，动态 offset 为 0 | **C+M**（详见 `cve_analysis/CVE-2026-9504_bit_convert_TU_analysis.md`） |
 | 0.12.4、0.12.5 | 函数差异约 103 行，旧实现；未到 LTYPE/位转换 | **C**（旧路径；P 次要） |
 
 ---
