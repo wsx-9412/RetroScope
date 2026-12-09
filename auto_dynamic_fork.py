@@ -90,6 +90,36 @@ def _message_tokens(text):
     text = re.sub(r'\b\d+\b', ' ', text)
     return [w for w in re.findall(r'[A-Za-z_]{3,}', text.lower())]
 
+def _function_ranges(files, func):
+    """Return (file, first_line, last_line) ranges for definitions of func."""
+    ranges = []
+    pat = re.compile(r'\b' + re.escape(func) + r'\s*\(')
+    for f in files:
+        try:
+            lines = f.read_text(errors='replace').splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            if not pat.search(line):
+                continue
+            brace = None
+            for j in range(i, min(len(lines), i + 12)):
+                if '{' in lines[j]:
+                    brace = j
+                    break
+            if brace is None:
+                continue
+            depth = 0
+            end = None
+            for j in range(brace, len(lines)):
+                depth += lines[j].count('{') - lines[j].count('}')
+                if depth <= 0:
+                    end = j
+                    break
+            if end is not None:
+                ranges.append((f, i + 1, end + 1))
+    return ranges
+
 def fuzzy_source_message(msgs, src_root, max_results=5000, focus_func=None):
     """Map dynamically formatted diagnostics to their source format string.
 
@@ -115,6 +145,7 @@ def fuzzy_source_message(msgs, src_root, max_results=5000, focus_func=None):
                 pass
         if focus_files:
             files = focus_files
+    func_ranges = _function_ranges(files, focus_func) if focus_func else []
     for msg in msgs:
         mt = set(_message_tokens(msg))
         if len(mt) < 3:
@@ -127,6 +158,11 @@ def fuzzy_source_message(msgs, src_root, max_results=5000, focus_func=None):
             for i, line in enumerate(lines, 1):
                 if '"' not in line:
                     continue
+                if func_ranges:
+                    inside = any(f == fobj and start <= i <= end
+                                 for fobj, start, end in func_ranges)
+                    if not inside:
+                        continue
                 seen += 1
                 if seen > max_results:
                     return best
@@ -212,7 +248,7 @@ def main():
                 continue
             if len(s)>=8 and s not in msgs:
                 msgs.append(s)
-            if len(msgs)>=12: break
+            if len(msgs)>=200: break
     # map message text to source line
     src_root=Path(a.source_dir)
     found=None
