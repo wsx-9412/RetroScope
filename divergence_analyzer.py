@@ -7775,13 +7775,36 @@ def _reconcile_fork_with_crash(result, crash_a, crash_b,
     if not crash_b:
         _err_code = _target_terminal_error_code(binary_b, args_b, lib_path_b)
         if _err_code is not None and _err_code < 0:
-            _refined = _refine_target_error_fork(
-                result, binary_b, source_dirs_b, lib_path_b, args_b,
-                gdb_timeout)
-            if _refined.get("_target_error_fork"):
+            # Prefer the source return whose macro/literal equals the target
+            # error code.  Do not rely on the function's first gdb `finish`
+            # value: error helpers may be called recursively and return
+            # stale/pointer-looking values at the first invocation.
+            _func = result.get("root_cause_function")
+            _fork = _find_error_return_fork_generic(
+                _func, source_dirs_b, _err_code)
+            if _fork:
+                _cond_line, _cond_text, _ret_line, _ret_text = _fork
+                _src = _find_function_source(_func, source_dirs_b)
+                _refined = dict(result)
+                _refined["root_cause_function"] = _func
+                if _src:
+                    _refined["root_cause_file"] = _src
+                _refined["root_cause_line"] = _cond_line
+                _refined["root_cause_statement_b"] = _cond_text
+                _refined["root_cause_statement_a"] = _cond_text
+                _refined["fork_statement"] = _cond_text
+                _refined["fork_statement_line"] = _cond_line
+                _refined["fork_statement_file"] = _src or result.get("fork_statement_file")
+                _refined["variables"] = _extract_variables_from_expression(_cond_text)
+                _refined["_target_error_fork"] = {
+                    "return_value": _err_code,
+                    "return_line": _ret_line,
+                    "return_text": _ret_text,
+                }
+                _refined["target_error_fork"] = True
                 print(f"  [error-fork] target error {_err_code} selected "
-                      f"{_refined.get('root_cause_function')}:"
-                      f"{_refined.get('root_cause_line')} as fork")
+                      f"{_func}:{_cond_line} as fork "
+                      f"({_cond_text} -> {_ret_text})")
                 if input_file:
                     _refined.setdefault("input_file", str(input_file))
                 return _refined
