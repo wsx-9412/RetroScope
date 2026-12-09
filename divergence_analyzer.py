@@ -5851,6 +5851,52 @@ quit
     return None
 
 
+def _macro_matches_value(token, value, source_dirs):
+    """True when an identifier macro is #defined to ``value`` in a header."""
+    if not token or not re.match(r'^[A-Za-z_]\w*$', token):
+        return False
+    want = abs(int(value))
+    for d in source_dirs or []:
+        root = Path(str(d))
+        if not root.exists():
+            continue
+        for h in list(root.rglob('*.h')) + list(root.rglob('*.h.in')):
+            try:
+                for line in h.read_text(errors='replace').splitlines():
+                    m = re.match(r'\s*#\s*define\s+' + re.escape(token) +
+                                 r'\s+\(?\s*(-?\d+)\s*\)?', line)
+                    if m and abs(int(m.group(1))) == want:
+                        return True
+            except OSError:
+                continue
+    return False
+
+
+def _target_terminal_error_code(binary, args, lib_path=None, timeout=30):
+    """Return a negative error code printed by the target, if any."""
+    if not binary or not args:
+        return None
+    env = os.environ.copy()
+    if lib_path:
+        env["LD_LIBRARY_PATH"] = str(lib_path)
+    env.setdefault("ASAN_OPTIONS", "detect_leaks=0:allocator_may_return_null=1")
+    try:
+        proc = subprocess.run([str(binary)] + [str(a) for a in args],
+                              capture_output=True, text=True, errors="replace",
+                              timeout=timeout, env=env)
+    except Exception:
+        return None
+    text = (proc.stdout or "") + "\n" + (proc.stderr or "")
+    for m in re.finditer(r'(?i)\b(?:error|failed|returned|status)\b[^\n\d-]{0,12}(-?\d+)\b', text):
+        try:
+            v = int(m.group(1))
+        except ValueError:
+            continue
+        if v < 0:
+            return v
+    return None
+
+
 def _find_error_return_fork_generic(func_name, source_dirs, return_value,
                                     after_line=None):
     """Locate the guarded error-return that yields ``return_value`` in
@@ -5878,7 +5924,7 @@ def _find_error_return_fork_generic(func_name, source_dirs, return_value,
     start, end = body[0] - 1, body[1]  # 0-based slice
 
     rv = int(return_value)
-    ret_pat = re.compile(rf'\breturn\s*(-?{abs(rv)}|-{abs(rv)})\b')
+    ret_pat = re.compile(r'\breturn\s+([^;]+);')
 
     # Brace depth per line (to skip enclosing else/if blocks).
     depth = 0
@@ -5889,7 +5935,15 @@ def _find_error_return_fork_generic(func_name, source_dirs, return_value,
         depth += lines[i].count('{') - lines[i].count('}')
         if depth < 0:
             depth = 0
-        if not ret_pat.search(stripped):
+        ret_m = ret_pat.search(stripped)
+        if not ret_m:
+            continue
+        ret_expr = ret_m.group(1).strip()
+        lit_m = re.fullmatch(r'\(?-?(\d+)\)?', ret_expr)
+        if lit_m:
+            if abs(int(lit_m.group(1))) != abs(rv):
+                continue
+        elif not _macro_matches_value(ret_expr, rv, source_dirs):
             continue
         # Walk up to the nearest enclosing `if` condition.
         cur_depth = depth
@@ -7712,6 +7766,25 @@ def _reconcile_fork_with_crash(result, crash_a, crash_b,
     # Case C: target crashed on its own — that site IS the intentional fork.
     if crash_b and result.get("crash_signal_b"):
         return result
+
+    # If the target did not crash but printed a negative error code before the
+    # reference crash, refine the reported fork to the guarded return that
+    # produced that code.  This handles old implementations that return a
+    # specific error (e.g. PCRE2_ERROR_RECURSELOOP = -52) before reaching the
+    # reference's crash site.
+    if not crash_b:
+        _err_code = _target_terminal_error_code(binary_b, args_b, lib_path_b)
+        if _err_code is not None and _err_code < 0:
+            _refined = _refine_target_error_fork(
+                result, binary_b, source_dirs_b, lib_path_b, args_b,
+                gdb_timeout)
+            if _refined.get("_target_error_fork"):
+                print(f"  [error-fork] target error {_err_code} selected "
+                      f"{_refined.get('root_cause_function')}:"
+                      f"{_refined.get('root_cause_line')} as fork")
+                if input_file:
+                    _refined.setdefault("input_file", str(input_file))
+                return _refined
 
     status = _fork_alignment_status(result, crash_a, refactoring_map)
     if status == "aligned":
