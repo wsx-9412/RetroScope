@@ -27,39 +27,55 @@ def _range_distance(idx, rng):
         return 0
     return min(abs(idx - lo), abs(idx - hi))
 
-def select_gap(a, b, gaps, divergence):
-    """Choose the call-trace gap nearest the execution divergence point.
+def _is_diagnostic_callee(name):
+    if not name:
+        return False
+    low = name.lower()
+    return bool(re.search(r'(^|_)(warn|error|fail|abort|assert|message|msg)($|_)',
+                          low)) or low in {'warn', 'error', 'opj_event_msg'}
 
-    The first target-side gap in a trace is often an early section-header or
-    helper-call difference that is unrelated to the root cause.  The LCS
-    divergence indices identify the actual split.  Prefer a target-side gap
-    around that split; keep the historical first-gap choice as a fallback when
-    no divergence index is available.
+def select_gap(a, b, gaps, divergence):
+    """Choose the call-trace gap for the fork resolver.
+
+    Historically the first target-side gap was used.  That is still the
+    default, because many successful OpenJPEG/libtiff forks are found there.
+    A gap very early in the trace can, however, be an unrelated helper
+    difference (e.g. choosing a 32/64-bit section-header helper) hundreds of
+    calls before the actual divergence.  Only in that case, prefer the
+    nearest later gap whose target callee is a diagnostic (warn/error/...).
     """
+    historical = first_gap(a, b, gaps)
     a_idx = divergence.get('trace_a_index')
     b_idx = divergence.get('trace_b_index')
-    if a_idx is None or b_idx is None:
-        return first_gap(a, b, gaps)
+    if historical is None or a_idx is None or b_idx is None:
+        return historical
+    hbr = historical.get('b_range') or []
+    har = historical.get('a_range') or []
+    if len(hbr) < 2 or len(har) < 2:
+        return historical
+    # Keep the historical choice when it is already close to the
+    # divergence point.  The 64-event guard is deliberately conservative;
+    # the wrong 32-bit-binutils helper was >120 events early.
+    hist_dist = (_range_distance(a_idx, har) + _range_distance(b_idx, hbr))
+    if hist_dist <= 64:
+        return historical
     candidates = []
     for g in gaps:
         ar = g.get('a_range') or []
         br = g.get('b_range') or []
-        if len(ar) < 2 or len(br) < 2:
+        if len(ar) < 2 or len(br) < 2 or br[0] == br[1]:
             continue
-        if ar[0] == ar[1] and br[0] == br[1]:
+        next_name = None
+        if br[0] < len(b):
+            next_name = b[br[0]].get('name')
+        if not _is_diagnostic_callee(next_name):
             continue
-        # A target-side gap is needed: the resolver anchors on the target
-        # callee that diverged from the common path.
-        if br[0] == br[1]:
-            continue
-        score = (_range_distance(a_idx, ar) + _range_distance(b_idx, br))
-        # Prefer a gap at/after the divergence over an earlier helper gap;
-        # score ties are broken by the later target position.
+        score = _range_distance(a_idx, ar) + _range_distance(b_idx, br)
         candidates.append((score, br[0], ar[0], g))
-    if candidates:
-        candidates.sort(key=lambda x: (x[0], x[1], x[2]))
-        return candidates[0][3]
-    return first_gap(a, b, gaps)
+    if not candidates:
+        return historical
+    candidates.sort(key=lambda x: (x[0], x[1], x[2]))
+    return candidates[0][3]
 
 def first_gap(a,b,gaps):
     # Prefer a gap with target-side events: an empty B side is usually a
