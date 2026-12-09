@@ -571,11 +571,13 @@ def main():
     print(f"binary A: {real_a}")
     print(f"binary B: {real_b}")
     print("capturing trace A ...")
-    seq_a = capture_function_trace(mk_a(input_a), include_exits=args.include_exits,
-                                   max_events=args.max_trace_size)
+    seq_a, stdout_a, stderr_a = capture_function_trace(
+        mk_a(input_a), include_exits=args.include_exits,
+        max_events=args.max_trace_size, return_output=True)
     print("capturing trace B ...")
-    seq_b = capture_function_trace(mk_b(input_b), include_exits=args.include_exits,
-                                   max_events=args.max_trace_size)
+    seq_b, stdout_b, stderr_b = capture_function_trace(
+        mk_b(input_b), include_exits=args.include_exits,
+        max_events=args.max_trace_size, return_output=True)
     print(f"trace A length: {len(seq_a)}")
     print(f"trace B length: {len(seq_b)}")
     print(f"match level: {args.match_level}")
@@ -768,6 +770,8 @@ def main():
                    "min_length": args.min_length,
                    "match_level": args.match_level,
                    "refactoring": refactor_info,
+                   "stdout_A": stdout_a, "stderr_A": stderr_a,
+                   "stdout_B": stdout_b, "stderr_B": stderr_b,
                    "matches": matches, "gaps": gaps},
                   fp, indent=2, ensure_ascii=False, default=_json_default)
     if args.output:

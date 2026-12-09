@@ -18,7 +18,8 @@ from pathlib import Path
 def load_trace(p):
     d=json.load(open(p))
     return (d.get('trace_A') or [], d.get('trace_B') or [],
-            d.get('gaps') or [], d.get('divergence') or {})
+            d.get('gaps') or [], d.get('divergence') or {},
+            (d.get('stderr_B') or '') + '\n' + (d.get('stdout_B') or ''))
 
 def _range_distance(idx, rng):
     lo, hi = rng
@@ -84,6 +85,53 @@ def path_of(trace, idx):
         return trace[-1].get('path') or []
     return []
 
+def _message_tokens(text):
+    text = re.sub(r'\b0x[0-9a-fA-F]+\b', ' ', text)
+    text = re.sub(r'\b\d+\b', ' ', text)
+    return [w for w in re.findall(r'[A-Za-z_]{3,}', text.lower())]
+
+def fuzzy_source_message(msgs, src_root, max_results=5000):
+    """Map dynamically formatted diagnostics to their source format string.
+
+    Dynamic values make exact matching useless (e.g. "Section  is too small
+    for 208 slots" vs "Section %s is too small for %u slots").  Compare
+    normalized word sets instead, and return the nearest preceding control
+    statement for the best matching source line.
+    """
+    best = None
+    seen = 0
+    for msg in msgs:
+        mt = set(_message_tokens(msg))
+        if len(mt) < 3:
+            continue
+        for f in src_root.rglob('*.c'):
+            try:
+                lines = f.read_text(errors='replace').splitlines()
+            except OSError:
+                continue
+            for i, line in enumerate(lines, 1):
+                if '"' not in line and "'" not in line:
+                    continue
+                seen += 1
+                if seen > max_results:
+                    return best
+                lt = set(_message_tokens(line))
+                overlap = len(mt & lt)
+                # Require a distinctive phrase; numbers and format
+                # placeholders have already been normalized away.
+                if overlap < 3:
+                    continue
+                score = overlap
+                if best is None or score > best[0]:
+                    fork_line = i
+                    for j in range(i - 1, max(0, i - 15), -1):
+                        if re.search(r'\b(if|switch|return)\b', lines[j - 1]):
+                            fork_line = j
+                            break
+                    best = (score, str(f), fork_line, i, msg,
+                            lines[fork_line - 1].strip())
+    return best
+
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('--trace-json',required=True)
@@ -91,7 +139,7 @@ def main():
     ap.add_argument('--source-dir',required=True)
     ap.add_argument('--output',required=True)
     a=ap.parse_args()
-    trace_a,trace_b,gaps,divergence=load_trace(a.trace_json)
+    trace_a,trace_b,gaps,divergence,trace_target_output=load_trace(a.trace_json)
     g=select_gap(trace_a,trace_b,gaps,divergence)
     if not g:
         print('NO_GAP'); return 2
@@ -107,11 +155,20 @@ def main():
     if not common:
         print('NO_COMMON_PATH'); return 3
     func=common[-1]
-    # target's first differing callee (if any)
+    # target's first differing callee (if any).  The owner of the fork is
+    # the parent of that callee, not necessarily the deepest common call.
     tgt_next=None
     if br[0] < len(trace_b):
         tgt_next=trace_b[br[0]].get('name')
+        tpath=path_of(trace_b, br[0])
+        if len(tpath) >= 2:
+            func=tpath[-2]
     log=Path(a.target_log).read_text(errors='replace')
+    # The pipeline log often contains trace/source dumps but not the target's
+    # own stderr.  lcs_trace now embeds stderr_B/stdout_B in the trace JSON;
+    # use it as a diagnostic source, without changing the existing CLI.
+    if trace_target_output.strip():
+        log = log + '\n' + trace_target_output
     # choose a target-side error message near the first gap / first error
     msgs=[]
     # Generic wrapper messages ("failed to encode image") name an outer
@@ -165,6 +222,10 @@ def main():
                     break
             if found: break
         if found: break
+    if not found:
+        _fuzzy = fuzzy_source_message(msgs, src_root)
+        if _fuzzy is not None:
+            found = (_fuzzy[1], _fuzzy[2], _fuzzy[3], _fuzzy[4], _fuzzy[5])
     if not found:
         # Fallback: use a function on the common path and the first callee
         # seen on the target side of the gap.  The deepest common function
