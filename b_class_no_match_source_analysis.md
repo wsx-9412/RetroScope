@@ -989,7 +989,7 @@ r3 日志：无可用目标 harness，GDB 未完成；已有完整阶段约 16 �
 ### 6.4 CVE-2026-86145
 
 **目标版本**：10.00、10.20、10.30  
-**参考**：10.48，`internal_dfa_match`，`pcre2_dfa_match.c:677`  
+**参考**：日志实际使用 10.34；`b_class` 原写 10.48，但 10.48 对样本返回 `-63 heap limit exceeded`，10.34 才是崩溃 reference；`internal_dfa_match`，`pcre2_dfa_match.c:677`  
 **修复**：`c932e704`（DFA workspace/heap limit 重写）
 
 #### 源码
@@ -1020,7 +1020,7 @@ Failed: error -52: nested recursion at the same subject position
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 10.00、10.20、10.30 | `internal_dfa_match` 存在，但递归限制返回 `-52` | **C** |
+| 10.00、10.20、10.30 | `internal_dfa_match` 存在，但旧递归 workspace 状态先触发 `-52`；10.34 reference 的 RWS 状态才进入 `ADD_NEW` 越界。当前 fork 选 line519 且动态 offset 为 0，属 C+M | **C+M**（详见 `cve_analysis/CVE-2026-86145_DFA_recursion_analysis.md`） |
 
 ---
 
