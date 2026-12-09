@@ -47,7 +47,7 @@
 | CVE-2017-14939 | 4 | 0 | 0 | 4 | 目标 nm 不支持 `--with-symbol-versions`，原命令直接退出；修正命令后 GDB 命中 |
 | CVE-2017-6851 | 17 | 17 | 0 | 0 | 1.900.25 才引入该行为；1.900.8–1.900.24 无触发路径 |
 | CVE-2021-3575 | 7 | 0 | 7 | 0 | 2.3.0 的 `sycc420_to_rgb` 与参考相同，但 COD marker 先报错 |
-| CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同 |
+| CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同；2.36 已确认还有 CU/TU v1 header 偏移差异和 fork 不可达，属 C+M |
 | CVE-2023-1972 | 4 | 0 | 4 | 0 | 2.35–2.38 的 `.dynamic` 大小/`sh_info` 检查与 2.40 不同 |
 | CVE-2023-3618 | 17 | 0 | 17 | 0 | `Fax3Encode` 存在，但目标在 loadImage/tile 阶段失败 |
 | CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；纯搜索问题 |
@@ -622,7 +622,7 @@ if (_mul_overflow ((size_t) nslots, 12, &total)
 | 版本 | `process_cu_tu_index` 关键事实 | 实际动态 |
 |---|---|---|
 | 2.24、2.25 | 没有 `SAFE_BYTE_GET`、没有 “Section ... too small for” 检查，使用裸 `byte_get(phdr+12,4)`；但 readelf 在进入 `.debug_names` 前先拒绝 ELF program header | 2.24：`Error: Unable to read in 0x2b2745 bytes of program headers`；2.25：`e_phentsize ... extends past end of file` |
-| 2.26–2.36 | 有 `SAFE_BYTE_GET(nslots,...)` 和 “Section ... is too small for N slots” 检查；2.38 改为 `_mul_overflow(nslots,12,&total)` | 2.36 输出 `Section is too small for 208 slots`；GDB 命中 `find_section_in_set` 但不崩 |
+| 2.26–2.36 | 有 `SAFE_BYTE_GET(nslots,...)` 和 “Section ... is too small for N slots” 检查；2.38 改为 `_mul_overflow(nslots,12,&total)` | 2.36 输出 `Section is too small for 208 slots`；GDB 命中 `find_section_in_set` 但不崩。**2.36 的详细动态分析见 `cve_analysis/CVE-2022-44840_cu_tu_index_analysis.md`：根因是 2.36 对 version 1 CU/TU header 使用固定偏移（nslots=phdr+12），2.38 使用递增偏移（nslots=phdr+8），原始 PoC 在 2.36 变成 nslots=208 而被拒绝；同时自动 fork 选中 `readelf.c:20832` 的 64-bit 分支，对 32-bit 输入不可达，导致只测试了 ELF format fields。当前 no-match 是 C+M，不是 2.36 不存在漏洞。** |
 
 因此 2.24/2.25 的主因是 **ELF header/program header 门禁**，2.26–2.36 的主因是 **nslots/大小检查**；两者都不是“函数不存在”。
 
