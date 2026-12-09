@@ -1020,7 +1020,7 @@ Failed: error -52: nested recursion at the same subject position
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 10.00、10.20、10.30 | `internal_dfa_match` 存在，但旧递归 workspace 状态先触发 `-52`；10.34 reference 的 RWS 状态才进入 `ADD_NEW` 越界。当前 fork 选 line519 且动态 offset 为 0，属 C+M | **C+M**（详见 `cve_analysis/CVE-2026-86145_DFA_recursion_analysis.md`） |
+| 10.00、10.20、10.30 | `internal_dfa_match` 存在，但旧递归 workspace 状态先触发 `-52`；10.34 reference 的 RWS 状态才进入 `ADD_NEW` 越界。已修正 fork 到 `pcre2_dfa_match.c:2887`，完整复跑仍 no-match | **C+M**（详见 `cve_analysis/CVE-2026-86145_DFA_recursion_analysis.md`） |
 
 ---
 
