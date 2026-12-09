@@ -7789,7 +7789,11 @@ def _reconcile_fork_with_crash(result, crash_a, crash_b,
                 _refined["root_cause_function"] = _func
                 if _src:
                     _refined["root_cause_file"] = _src
+                    _refined["root_cause_file_b"] = _src
+                    _refined["fork_file"] = _src
                 _refined["root_cause_line"] = _cond_line
+                _refined["root_cause_line_b"] = _cond_line
+                _refined["fork_line"] = _cond_line
                 _refined["root_cause_statement_b"] = _cond_text
                 _refined["root_cause_statement_a"] = _cond_text
                 _refined["fork_statement"] = _cond_text
