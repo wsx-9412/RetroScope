@@ -7693,6 +7693,14 @@ def _locate_target_error_fork(binary_b, args_b, source_dirs_b, lib_path_b,
         prefix = re.split(r"(?:\d|%|\.\s| at row\b)", text, 1)[0].strip()
         if len(prefix) < 12:
             continue
+        # The message often embeds a dynamic path before the format string
+        # (e.g. "Could not read DWG file /tmp/x, error: 0x477").  Also try the
+        # static part before a path separator.
+        prefixes = [prefix]
+        for sep in ("/", "\\"):
+            part = prefix.split(sep, 1)[0].strip()
+            if len(part) >= 12 and part not in prefixes:
+                prefixes.append(part)
         for root in roots:
             if not root:
                 continue
@@ -7705,7 +7713,7 @@ def _locate_target_error_fork(binary_b, args_b, source_dirs_b, lib_path_b,
                 except OSError:
                     continue
                 for i, line in enumerate(lines):
-                    if prefix.lower() not in line.lower():
+                    if not any(p.lower() in line.lower() for p in prefixes):
                         continue
                     guard_line = None
                     guard_text = ""
@@ -7743,6 +7751,78 @@ def _locate_target_error_fork(binary_b, args_b, source_dirs_b, lib_path_b,
                             f"({src.name}:{guard_line})."),
                     }
                     return result
+
+    # Fallback: dynamically formatted path/message.  Match the static words
+    # (e.g. "Could not read DWG file") against source string literals.
+    for raw in output:
+        msg = raw.strip()
+        if not msg or not re.search(r"(?i)(error|unable|can't read|cannot read)",
+                                    msg):
+            continue
+        text = re.sub(r"^.*?:\s*(?:(?:error|warning)[,:]\s*)?", "",
+                      msg, flags=re.I).strip()
+        mt = {w for w in re.findall(r"[A-Za-z_]{3,}", text.lower())}
+        if len(mt) < 3:
+            continue
+        best = None
+        for root in roots:
+            if not root:
+                continue
+            rootp = Path(str(root))
+            files = ([rootp] if rootp.is_file()
+                     else list(rootp.rglob("*.c")))
+            for src in files:
+                try:
+                    lines = src.read_text(errors="replace").splitlines()
+                except OSError:
+                    continue
+                for i, line in enumerate(lines):
+                    if '"' not in line:
+                        continue
+                    lt = {w for w in re.findall(r"[A-Za-z_]{3,}", line.lower())}
+                    score = len(mt & lt)
+                    if score < 3:
+                        continue
+                    if best is None or score > best[0]:
+                        best = (score, str(src), i, line)
+        if not best:
+            continue
+        _score, _src, _idx, _line = best
+        guard_line = None
+        guard_text = ""
+        _lines = Path(_src).read_text(errors="replace").splitlines()
+        for j in range(_idx - 1, max(0, _idx - 35), -1):
+            gs = _lines[j].strip()
+            if re.match(r"^(if|switch|while|for)\s*\(", gs):
+                guard_line = j + 1
+                guard_text = gs
+                break
+        if guard_line is None:
+            continue
+        owner = _find_function_containing_line(_src, guard_line, None) or ""
+        vars_ = (_extract_variables_from_expression(guard_text)
+                 or _extract_variables_from_expression(_line))
+        return {
+            "root_cause_function": owner,
+            "root_cause_file": _src,
+            "root_cause_line": guard_line,
+            "root_cause_file_b": _src,
+            "root_cause_line_b": guard_line,
+            "root_cause_file_a": _src,
+            "root_cause_line_a": guard_line,
+            "root_cause_statement_a": guard_text,
+            "root_cause_statement_b": guard_text,
+            "fork_file": _src,
+            "fork_line": guard_line,
+            "fork_statement": guard_text,
+            "variables": vars_[:8],
+            "target_termination_fork": True,
+            "target_error_fork": True,
+            "description": (
+                "Target error-path fork: target terminated with "
+                f"'{text}' in {owner or '?'} ({Path(_src).name}:{guard_line})."),
+        }
+
     return None
 
 def _reconcile_fork_with_crash(result, crash_a, crash_b,
@@ -7766,6 +7846,21 @@ def _reconcile_fork_with_crash(result, crash_a, crash_b,
     # Case C: target crashed on its own — that site IS the intentional fork.
     if crash_b and result.get("crash_signal_b"):
         return result
+
+    # If the target did not crash but printed a terminal error, its error
+    # guard is the execution fork even when the reported primary fork is a
+    # reference crash anchor.  This is generic (message -> source emitter ->
+    # nearest enclosing condition), not CVE-specific.
+    if not crash_b:
+        _err_fork = _locate_target_error_fork(
+            binary_b, args_b, source_dirs_b, lib_path_b)
+        if _err_fork:
+            print(f"  [target-error-fork] selected "
+                  f"{_err_fork.get('root_cause_function')}:"
+                  f"{_err_fork.get('root_cause_line')} as fork")
+            if input_file:
+                _err_fork.setdefault("input_file", str(input_file))
+            return _err_fork
 
     # If the target did not crash but printed a negative error code before the
     # reference crash, refine the reported fork to the guarded return that
