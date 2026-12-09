@@ -797,7 +797,7 @@ decompress_R2004_section (Bit_Chain *restrict src, Bit_Chain *restrict dec)
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 0.12.4、0.12.5、0.13、0.13.3 | 函数存在但为旧算法/旧边界；GDB 命中不崩 | **C**（M 次要） |
+| 0.12.4、0.12.5、0.13、0.13.3 | 函数名存在，但 target 是旧版 `dst_end` 有界实现；reference 0.13.4 的新流式实现才含 `dec->chain[pos]` write，target 的 `decode.c:1313` 是 `LOG_ERROR` 而非同语句 | **P/C 边界**（详见 `cve_analysis/CVE-2026-15520_R2004_decompression_analysis.md`） |
 
 ---
 
