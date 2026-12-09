@@ -6030,6 +6030,61 @@ def _find_matching_line(source_file, statement_text, source_dirs):
     return None
 
 
+def _find_semantic_target_line(source_file, ref_func, tgt_func,
+                                source_dirs_a, source_dirs_b):
+    """Find a target-side control statement at a real implementation change.
+
+    _find_matching_line only succeeds when the reference crash statement has
+    an identical textual counterpart in the target.  When the implementation
+    was rewritten (different signature or bounds model), the reference crash
+    statement can be absent even though the same function exists.  In that
+    case, use the first differing control statement in the target function as
+    the target fork, instead of falsely reusing the reference line number.
+    """
+    if not source_file or not ref_func or not tgt_func:
+        return None
+    body_a = _find_function_body_range(source_file, ref_func, source_dirs_a)
+    body_b = _find_function_body_range(source_file, tgt_func, source_dirs_b)
+    if not body_a or not body_b:
+        return None
+    full_a = _locate_source_file(source_file, source_dirs_a)
+    full_b = _locate_source_file(source_file, source_dirs_b)
+    if not full_a or not full_b:
+        return None
+    try:
+        lines_a = open(full_a, encoding='utf-8', errors='replace').readlines()
+        lines_b = open(full_b, encoding='utf-8', errors='replace').readlines()
+    except OSError:
+        return None
+    block_a = lines_a[body_a[0] - 1:body_a[1]]
+    block_b = lines_b[body_b[0] - 1:body_b[1]]
+    def _norm(l):
+        s = re.sub(r'\s+', ' ', l).strip()
+        s = re.sub(r'\b(u?int(?:8|16|32|64))_t\b', r'\1', s)
+        return s
+    import difflib
+    sm = difflib.SequenceMatcher(None, [_norm(l) for l in block_a],
+                                 [_norm(l) for l in block_b])
+    control = re.compile(r'^\s*(if|while|for|switch|do)\b')
+    for tag, i1, i2, j1, j2 in sm.get_opcodes():
+        if tag == 'equal':
+            continue
+        for j in range(j1, j2):
+            line = block_b[j].strip()
+            if control.search(line):
+                return (body_b[0] + j, line)
+    # No control change; use the first non-declaration differing target line.
+    for j in range(0, len(block_b)):
+        line = block_b[j].strip()
+        if not line or line in ('{', '}') or line.startswith(('/*', '//', '*')):
+            continue
+        if line.startswith(('int ', 'uint', 'BITCODE', 'size_t ', 'long ', 'char ',
+                            'unsigned ', 'void ', 'const ', 'struct ')):
+            continue
+        return (body_b[0] + j, line)
+    return None
+
+
 def _find_matching_line_pref_func(source_file, statement_text, source_dirs,
                                   prefer_func=None):
     """Like _find_matching_line but prefer a hit inside ``prefer_func``.
@@ -6312,7 +6367,8 @@ def _target_reached_crash_point(crash_a, trace_a, trace_b, refactoring_map=None)
 
 
 def _case_a_mapped_line_reachable(crash_a, binary_a, binary_b, source_dirs_b,
-                                  lib_path_b, args_b, gdb_timeout):
+                                  lib_path_b, args_b, gdb_timeout,
+                                  source_dirs_a=None, tgt_func=None):
     """True unless the target provably never executes Case A's mapped line.
 
     Case A claims "the target reached the crash point but didn't trigger"
@@ -6337,7 +6393,14 @@ def _case_a_mapped_line_reachable(crash_a, binary_a, binary_b, source_dirs_b,
         ref_stmt = _read_source_line(
             crash_file, crash_line, find_source_dirs(str(binary_a)))
         mapped = _find_matching_line(crash_file, ref_stmt or "", source_dirs_b)
-        tgt_line = mapped[0] if mapped else crash_line
+        if mapped:
+            tgt_line = mapped[0]
+        else:
+            semantic = _find_semantic_target_line(
+                crash_file, crash_a.get("function"), tgt_func,
+                source_dirs_a or find_source_dirs(str(binary_a)),
+                source_dirs_b)
+            tgt_line = semantic[0] if semantic else crash_line
         full = _locate_source_file(crash_file, source_dirs_b)
         if not full:
             return True
@@ -8150,10 +8213,14 @@ def analyze_lcs_result(result_json_path, binary_a, binary_b,
         # downgrades to Case B, so previously working Case A samples keep
         # their result.
         _case_a_line_ok = True
+        _case_a_tgt_func = (
+            refactoring_map.get(crash_a.get("function"), crash_a.get("function"))
+            if refactoring_map else crash_a.get("function"))
         if _case_a_reached_function:
             _case_a_line_ok = _case_a_mapped_line_reachable(
                 crash_a, binary_a, binary_b, source_dirs_b, lib_path_b,
-                args_b, gdb_timeout)
+                args_b, gdb_timeout, source_dirs_a,
+                _case_a_tgt_func)
             if not _case_a_line_ok:
                 print("\n  >> Target calls the crash function but never "
                       "executes the mapped crash line — the fork is earlier; "
@@ -8170,10 +8237,21 @@ def analyze_lcs_result(result_json_path, binary_a, binary_b,
                 crash_file, crash_line, find_source_dirs(str(binary_a)))
             tgt_line, tgt_text = crash_line, ref_stmt
             mapped = _find_matching_line(crash_file, ref_stmt, source_dirs_b)
-            if mapped:
-                tgt_line, tgt_text = mapped
             tgt_func = (refactoring_map.get(crash_func, crash_func)
                         if refactoring_map else crash_func)
+            if mapped:
+                tgt_line, tgt_text = mapped
+            else:
+                semantic = _find_semantic_target_line(
+                    crash_file, crash_func, tgt_func,
+                    source_dirs_a, source_dirs_b)
+                if semantic:
+                    tgt_line, tgt_text = semantic
+                    print(f"  [crash-map] no exact target statement; "
+                          f"using target control diff at "
+                          f"{os.path.basename(crash_file)}:{tgt_line}")
+                else:
+                    tgt_line, tgt_text = crash_line, ref_stmt
             ref_file = os.path.basename(crash_file) or crash_file
             # Anchor the fork at the INVOCATION of the crash statement that
             # actually crashes on the reference (the first execution may be
