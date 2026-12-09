@@ -47,7 +47,7 @@
 | CVE-2017-14939 | 4 | 0 | 0 | 4 | 目标 nm 不支持 `--with-symbol-versions`，原命令直接退出；修正命令后 GDB 命中 |
 | CVE-2017-6851 | 17 | 17 | 0 | 0 | 1.900.25 才引入该行为；1.900.8–1.900.24 无触发路径 |
 | CVE-2021-3575 | 7 | 0 | 7 | 0 | 2.3.0 的 `sycc420_to_rgb` 与参考相同，但 COD marker 先报错 |
-| CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同；2.36 已确认还有 CU/TU v1 header 偏移差异和 fork 不可达，属 C+M |
+| CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同；2.36 已确认还有 CU/TU v1 header 偏移差异；2026-12-09 修复自动 fork 后仍 no-match，原因是替换型变异无法构造 target-aware CU/TU section，属 C+M |
 | CVE-2023-1972 | 4 | 0 | 4 | 0 | 2.35–2.38 的 `.dynamic` 大小/`sh_info` 检查与 2.40 不同 |
 | CVE-2023-3618 | 17 | 0 | 17 | 0 | `Fax3Encode` 存在，但目标在 loadImage/tile 阶段失败 |
 | CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；纯搜索问题 |
