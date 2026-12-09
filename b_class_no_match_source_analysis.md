@@ -673,7 +673,7 @@ for (extdyn = dynbuf, extdynend = dynbuf + s->size;
 
 | 版本 | 事实 | 主因 |
 |---|---|---|
-| 2.35、2.35.1、2.36、2.38 | 函数存在；目标保留 `s->size < extdynsize`/旧 alloc 检查；GDB 命中不崩 | **C** |
+| 2.35、2.35.1、2.36、2.38 | 函数存在；目标保留 `sh_info == 0` 先验检查；reference 崩溃需要 `sh_info == 0`，target 直接拒绝；改非零后 reference 不崩，严格互斥 | **C**（详见 `cve_analysis/CVE-2023-1972_version_tables_conflict.md`） |
 
 ---
 
