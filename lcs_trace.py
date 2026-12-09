@@ -181,7 +181,8 @@ def resolve_local(binpath, offset):
     return None
 
 
-def capture_function_trace(cmd, timeout=900, include_exits=False, max_events=0):
+def capture_function_trace(cmd, timeout=900, include_exits=False, max_events=0,
+                          return_output=False):
     """Run `cmd` under functracer.so and return the list of function calls (TraceNode).
     
     If include_exits is True, exit events are also recorded in the trace.
@@ -207,11 +208,15 @@ def capture_function_trace(cmd, timeout=900, include_exits=False, max_events=0):
         old_ld = env.get("LD_LIBRARY_PATH", "")
         env["LD_LIBRARY_PATH"] = ":".join(libs + ([old_ld] if old_ld else []))
 
+    captured_stdout = b''
+    captured_stderr = b''
     try:
         # Bytes mode: the traced binary's stdout/stderr may contain raw
         # binary garbage (e.g. objdump -g on a corrupted DWARF file).
-        subprocess.run([str(c) for c in cmd], capture_output=True,
-                       timeout=timeout, env=env)
+        proc = subprocess.run([str(c) for c in cmd], capture_output=True,
+                              timeout=timeout, env=env)
+        captured_stdout = proc.stdout or b''
+        captured_stderr = proc.stderr or b''
     except subprocess.TimeoutExpired:
         pass
 
@@ -295,6 +300,12 @@ def capture_function_trace(cmd, timeout=900, include_exits=False, max_events=0):
             os.unlink(out_file)
         except Exception:
             pass
+    if return_output:
+        # Keep the trace JSON self-contained for downstream fork resolvers:
+        # target diagnostics explain which source guard was taken.  Limit
+        # the captured text to avoid bloating the trace on chatty tools.
+        return (seq, captured_stdout[:262144].decode('utf-8', 'replace'),
+                captured_stderr[:262144].decode('utf-8', 'replace'))
     return seq
 
 

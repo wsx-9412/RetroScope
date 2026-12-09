@@ -16,7 +16,49 @@ import argparse, json, os, re, sys
 from pathlib import Path
 
 def load_trace(p):
-    d=json.load(open(p)); return d.get('trace_A') or [], d.get('trace_B') or [], d.get('gaps') or []
+    d=json.load(open(p))
+    return (d.get('trace_A') or [], d.get('trace_B') or [],
+            d.get('gaps') or [], d.get('divergence') or {})
+
+def _range_distance(idx, rng):
+    lo, hi = rng
+    if lo <= idx < hi:
+        return 0
+    return min(abs(idx - lo), abs(idx - hi))
+
+def select_gap(a, b, gaps, divergence):
+    """Choose the call-trace gap nearest the execution divergence point.
+
+    The first target-side gap in a trace is often an early section-header or
+    helper-call difference that is unrelated to the root cause.  The LCS
+    divergence indices identify the actual split.  Prefer a target-side gap
+    around that split; keep the historical first-gap choice as a fallback when
+    no divergence index is available.
+    """
+    a_idx = divergence.get('trace_a_index')
+    b_idx = divergence.get('trace_b_index')
+    if a_idx is None or b_idx is None:
+        return first_gap(a, b, gaps)
+    candidates = []
+    for g in gaps:
+        ar = g.get('a_range') or []
+        br = g.get('b_range') or []
+        if len(ar) < 2 or len(br) < 2:
+            continue
+        if ar[0] == ar[1] and br[0] == br[1]:
+            continue
+        # A target-side gap is needed: the resolver anchors on the target
+        # callee that diverged from the common path.
+        if br[0] == br[1]:
+            continue
+        score = (_range_distance(a_idx, ar) + _range_distance(b_idx, br))
+        # Prefer a gap at/after the divergence over an earlier helper gap;
+        # score ties are broken by the later target position.
+        candidates.append((score, br[0], ar[0], g))
+    if candidates:
+        candidates.sort(key=lambda x: (x[0], x[1], x[2]))
+        return candidates[0][3]
+    return first_gap(a, b, gaps)
 
 def first_gap(a,b,gaps):
     # Prefer a gap with target-side events: an empty B side is usually a
@@ -49,8 +91,8 @@ def main():
     ap.add_argument('--source-dir',required=True)
     ap.add_argument('--output',required=True)
     a=ap.parse_args()
-    trace_a,trace_b,gaps=load_trace(a.trace_json)
-    g=first_gap(trace_a,trace_b,gaps)
+    trace_a,trace_b,gaps,divergence=load_trace(a.trace_json)
+    g=select_gap(trace_a,trace_b,gaps,divergence)
     if not g:
         print('NO_GAP'); return 2
     ar=g['a_range']; br=g['b_range']
@@ -82,13 +124,19 @@ def main():
         'unable to load image', 'unable to load source image',
     )
     for line in log.splitlines():
-        if re.search(r'\b(ERROR|Error|error|Unsupported|unknown|Unknown|Failed|failed)\b',line):
+        if re.search(r'\b(ERROR|Error|error|Warning|warning|Unsupported|unknown|Unknown|Failed|failed)\b',line):
             s=line.strip()
             s=re.sub(r'^.*?\[ERROR\]\s*','',s)
             s=re.sub(r'^.*?ERROR:\s*','',s)
+            s=re.sub(r'^.*?Warning:\s*','',s)
             if s.lower().startswith(_generic):
                 continue
             if s.startswith('[!]'):
+                continue
+            # LCS/trace/source dumps also contain words like "error" (e.g.
+            # the function name error()); they are not program diagnostics.
+            if ('->' in s or s.startswith(('MATCH','GAP','[time]','#', '[level'))
+                    or re.match(r'^[AB]\[', s)):
                 continue
             if len(s)>=8 and s not in msgs:
                 msgs.append(s)
