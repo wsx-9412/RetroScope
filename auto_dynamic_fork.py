@@ -90,27 +90,42 @@ def _message_tokens(text):
     text = re.sub(r'\b\d+\b', ' ', text)
     return [w for w in re.findall(r'[A-Za-z_]{3,}', text.lower())]
 
-def fuzzy_source_message(msgs, src_root, max_results=5000):
+def fuzzy_source_message(msgs, src_root, max_results=5000, focus_func=None):
     """Map dynamically formatted diagnostics to their source format string.
 
     Dynamic values make exact matching useless (e.g. "Section  is too small
     for 208 slots" vs "Section %s is too small for %u slots").  Compare
     normalized word sets instead, and return the nearest preceding control
-    statement for the best matching source line.
+    statement for the best matching source line.  Restrict the search to the
+    file that defines FOCUS_FUNC when possible; this avoids unrelated
+    diagnostics with common English words in other programs.
     """
     best = None
     seen = 0
+    all_files = list(src_root.rglob('*.c'))
+    files = all_files
+    if focus_func:
+        focus_files = []
+        pat = re.compile(r'\b' + re.escape(focus_func) + r'\s*\(')
+        for f in all_files:
+            try:
+                if pat.search(f.read_text(errors='replace')):
+                    focus_files.append(f)
+            except OSError:
+                pass
+        if focus_files:
+            files = focus_files
     for msg in msgs:
         mt = set(_message_tokens(msg))
         if len(mt) < 3:
             continue
-        for f in src_root.rglob('*.c'):
+        for f in files:
             try:
                 lines = f.read_text(errors='replace').splitlines()
             except OSError:
                 continue
             for i, line in enumerate(lines, 1):
-                if '"' not in line and "'" not in line:
+                if '"' not in line:
                     continue
                 seen += 1
                 if seen > max_results:
@@ -223,7 +238,7 @@ def main():
             if found: break
         if found: break
     if not found:
-        _fuzzy = fuzzy_source_message(msgs, src_root)
+        _fuzzy = fuzzy_source_message(msgs, src_root, focus_func=func)
         if _fuzzy is not None:
             found = (_fuzzy[1], _fuzzy[2], _fuzzy[3], _fuzzy[4], _fuzzy[5])
     if not found:
