@@ -6550,9 +6550,24 @@ def run_field_combo_stage(binary, binary_ref, input_file, program_args,
                 except Exception:
                     pass
                 results['matches'].append(entry)
-                _save_mutation_artifact(
-                    out_dir, f'field:{name_hint}:time:0', original_data,
-                    entry['changes'])
+                _elapsed = int(round(_mutation_elapsed()))
+                changed = [
+                    (off, val) for off, val in entry['changes']
+                    if 0 <= off < len(original_data)
+                    and original_data[off] != val
+                ]
+                if changed:
+                    if len(changed) == 1:
+                        _artifact = (f'0x{changed[0][0]:x}:'
+                                     f'-0x{changed[0][1]:02x}:'
+                                     f'time:{_elapsed}')
+                    else:
+                        _artifact = (
+                            '+'.join(f'0x{o:x}' for o, _ in changed)
+                            + ':' + ''.join(f'-0x{v:02x}' for _, v in changed)
+                            + f':time:{_elapsed}')
+                    _save_mutation_artifact(
+                        out_dir, _artifact, original_data, changed)
                 print(f'    MATCH {label} {name_hint}: {entry["values"]} '
                       f'-> {entry["crash"]["type"]} in '
                       f'{entry["crash"]["function"]}')
