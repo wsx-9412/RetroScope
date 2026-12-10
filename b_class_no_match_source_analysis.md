@@ -53,7 +53,7 @@
 | CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；但 2.9.4 `cur=base+0x24`，reference `cur==base` 到 buffer 末端。崩溃依赖 encoding/parser buffer 状态，属 M+C，不是纯搜索 |
 | CVE-2025-5915 | 4 | 4 | 0 | 0 | 3.4.0–3.5.3 根本没有 RAR filter 解析（`Parsing filters is unsupported`） |
 | CVE-2025-8176 | 22 | 0 | 0 | 22 | `get_histogram` 仍是 `break`；GDB 命中 `quant_fsdither`，属状态/搜索 |
-| CVE-2025-8177 | 6 | 0 | 0 | 6 | `setrow` 同函数；原始 PoC 在 4.0.0–4.0.9/4.2.0–4.7.0 触发，但 3.9.3–3.9.6/4.0.10/4.1.0 当前 run_analysis 日志均 no-match。4.1.0/4.0.10 的 offset 0x8 样本来自 4.0.8，只能事后验证，不能算自动成功；详见 `cve_analysis/CVE-2025-8177_target_profile_mismatch.md` |
+| CVE-2025-8177 | 6 | 0 | 0 | 6 | `setrow` 同函数；原始 PoC 在 4.0.0–4.0.9/4.2.0–4.7.0 触发，但 3.9.3–3.9.6/4.0.10/4.1.0 日志均 no-match。自动 fork 选到 `setrow:526` 而非实际崩溃行 `setrow:541`，target GDB fork_not_reached；0x8 属于 TIFF strip data，静态 format profile 不枚举。4.0.8 的 0x8 样本只能在 4.1.0/4.0.10 事后验证 |
 | CVE-2026-15184 | 2 | 2 | 0 | 0 | 0.13 才加入 `next_obj->supertype` 解引用；0.12.x 无该崩溃行为 |
 | CVE-2026-15520 | 4 | 0 | 4 | 0 | `decompress_R2004_section` 存在，但目标算法/边界条件不同 |
 | CVE-2026-50811 | 8 | 0 | 0 | 8 | `TT_Get_Var_Design` 存在；无可用 harness，属状态/偏移覆盖 |
