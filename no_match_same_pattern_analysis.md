@@ -89,7 +89,7 @@ GDB 链级结果：
 - `CVE-2017-14152/14164`：校验/写 SOT 是小函数变化；绕过校验后目标崩到 `opj_dwt_calc_explicit_stepsizes`，不是“函数重写无法对齐”这一类。
 - `CVE-2022-44840`：`process_cu_tu_index` 相似度 0.793，存在 nslots/大小检查，但仍是同一结构下的条件/解析差异，不是 10270 级别重写。
 - `CVE-2023-1972`：目标函数相似度 0.985，链级显示在 `.dynamic` 前退出，属于上游路径/条件问题。
-- `CVE-2025-8177`：`setrow` 完全同函数；已由 targeted profile 成功复现 4 个版本，不是重写问题。
+- `CVE-2025-8177`：`setrow` 完全同函数；4.0.0–4.0.9/4.2.0–4.7.0 原始 PoC 已触发，4.1.0/4.0.10 仅有来自 4.0.8 的事后验证，当前 6 个 B target 的 run_analysis 日志仍 no-match，详见 `cve_analysis/CVE-2025-8177_target_profile_mismatch.md`。
 
 ## 3. 结论
 
