@@ -44,7 +44,7 @@
 | CVE-2016-9572 | 1 | 0 | 1 | 0 | 2.0 解码器 `Stream too short`，到不了 `imagetopnm` |
 | CVE-2017-14152 | 3 | 0 | 3 | 0 | `opj_j2k_encoding_validation` 的 `1 << numresolutions` 检查拒绝 |
 | CVE-2017-14164 | 3 | 0 | 3 | 0 | 同上，2.1 在 `opj_start_compress` 被 resolution/tile 检查拒绝 |
-| CVE-2017-14939 | 4 | 0 | 0 | 4 | 目标 nm 不支持 `--with-symbol-versions`，原命令直接退出；修正命令后 GDB 命中 |
+| CVE-2017-14939 | 4 | 0 | 0 | 4 | 2.24/2.25：不支持 `--with-symbol-versions`，去掉后 target 同型 `read_1_byte`；2.26/2.27：去掉后先撞 target `print_symbol` synthetic SEGV。非单纯 GDB 命中 |
 | CVE-2017-6851 | 17 | 17 | 0 | 0 | 1.900.25 才引入该行为；1.900.8–1.900.24 无触发路径 |
 | CVE-2021-3575 | 7 | 0 | 7 | 0 | 2.3.0 的 `sycc420_to_rgb` 与参考相同，但 COD marker 先报错 |
 | CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同；2.36 已确认还有 CU/TU v1 header 偏移差异；2026-12-09 修复自动 fork 后仍 no-match，原因是替换型变异无法构造 target-aware CU/TU section，属 C+M |
