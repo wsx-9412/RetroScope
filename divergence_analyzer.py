@@ -7222,7 +7222,21 @@ def _reselect_fork_from_crash(crash_a, crash_b, binary_a, binary_b,
             return _find_matching_line_pref_func(
                 crash_file, ref_stmt, source_dirs_b, prefer_func=expected)
 
-        # 1) Nearest enclosing decision of the crash line, mapped to target.
+        # 1) Prefer the exact crash statement when it maps cleanly to the
+        # target.  A crash line such as ``*row++ = ...`` is executable and
+        # often the mutation site; choosing an enclosing decision first can
+        # land on a loop that the target never executes (CVE-2025-8177).
+        ref_stmt = _read_source_line(crash_file, crash_line, source_dirs_a)
+        if ref_stmt:
+            mapped = _find_matching_line_pref_func(
+                crash_file, ref_stmt, source_dirs_b, prefer_func=crash_func)
+            if mapped:
+                tgt_line, tgt_stmt = mapped
+                return _mk(crash_line, ref_stmt, tgt_line, tgt_stmt,
+                           f"{how}: crash statement (mapped to target)")
+
+        # 2) Fallback: nearest enclosing decision of the crash line, mapped
+        # to target.
         for ref_line, ref_stmt in _find_enclosing_decisions(
                 crash_file, crash_line, source_dirs_a,
                 max_back=100, max_levels=8):
