@@ -158,7 +158,7 @@ for (s = 0; s < ns; s++) {
 | 版本 | 源码事实 | 主因 |
 |---|---|---|
 | 3.9.3、4.0.0、4.0.1、4.0.2、4.0.3、4.0.4、4.0.4beta | `_tiffWriteProc` 单次 write，无参考循环崩溃行 | **P** |
-| 4.0.5、4.0.6 | `_tiffWriteProc` 循环与 4.0.7 相同；`cpDecodedStrips` 缺 `row < imagelength` | **M**（C 次要） |
+| 4.0.5、4.0.6 | `_tiffWriteProc` 循环与 4.0.7 相同；但缺 4.0.7 `tif_write.c` 的 `TIFFWriteEncodedStrip(COMPRESSION_NONE)` shortcut，reference `_tiffWriteProc` 越界路径不在 target；`cpDecodedStrips` 缺 `row < imagelength` 是共同输入前置 | **P/C 边界**（详见 `cve_analysis/CVE-2016-10268_tiffcp_write_analysis.md`） |
 
 > 结论：这 9 个版本不应再统一表述为“漏洞存在但未触发”。其中 7 个根本没有参考崩溃点；4.0.5/4.0.6 才是 B 类中的真实 no-match。
 

@@ -22,3 +22,4 @@
 - 文档需包含：结论、源码差异、动态执行证据、变异尝试、失败原因、后续建议；
 - 原始 PoC 变异与重构新 PoC 明确区分；
 - 成功案例用于对照时也放入本目录，并在 README 中标注类型。
+| `CVE-2016-10268_tiffcp_write_analysis.md` | 失败分析 | 4.0.5/4.0.6 缺少 4.0.7 `TIFFWriteEncodedStrip(COMPRESSION_NONE)` shortcut；reference `_tiffWriteProc` 路径不在 target，改判 P/C |
