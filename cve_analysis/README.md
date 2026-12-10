@@ -23,7 +23,7 @@
 - 原始 PoC 变异与重构新 PoC 明确区分；
 - 成功案例用于对照时也放入本目录，并在 README 中标注类型。
 | `CVE-2025-8177_offset_position_analysis.md` | 修复验证 | fork 映射改为优先实际 crash statement；4.0.10/4.1.0 自动成功（0xfe 0x08→0x09，target `setrow:541`，ref `setrow:623`）；已知 0x8 仍未定位，3.9.3–3.9.6 仍 no-match |
-| `CVE-2025-8177_target_profile_mismatch.md` | 文档/日志对照 | 文档“targeted profile match”指 4.0.x 已触发版本或 4.1.0/4.0.10 事后验证；当前 6 个 B target 日志均 no-match |
+| `CVE-2025-8177_target_profile_mismatch.md` | 文档/日志对照 | 文档“targeted profile match”原本指 4.0.x 已触发版本或 4.1.0/4.0.10 事后验证；修复 fork 映射后 4.1.0/4.0.10 已自动成功，3.9.3–3.9.6 仍 no-match |
 | `CVE-2024-34459_xmlHTMLContext_analysis.md` | 失败分析 | 2.9.4/2.9.5 `xmlHTMLPrintFileContext` 完全相同；2.9.4 `cur=base+0x24` 安全，2.9.5 `cur==base` 在 buffer 末端越界；当前静态 XML 变异覆盖不到 encoding buffer 状态 |
 | `CVE-2017-14939_nm_symbol_version_analysis.md` | 失败分析 + 2.26 PoC | 2.26 手工删除 `.symtab/.dynsym/.strtab/.dynstr` 后触发同型 `read_1_byte`；程序缺少 ELF section 删除结构变异，故自动 no-match |
 | `CVE-2016-10268_tiffcp_write_analysis.md` | 失败分析 | 4.0.5/4.0.6 缺少 4.0.7 `TIFFWriteEncodedStrip(COMPRESSION_NONE)` shortcut；reference `_tiffWriteProc` 路径不在 target，改判 P/C |
