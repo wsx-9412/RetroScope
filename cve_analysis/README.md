@@ -22,5 +22,5 @@
 - 文档需包含：结论、源码差异、动态执行证据、变异尝试、失败原因、后续建议；
 - 原始 PoC 变异与重构新 PoC 明确区分；
 - 成功案例用于对照时也放入本目录，并在 README 中标注类型。
-| `CVE-2017-14939_nm_symbol_version_analysis.md` | 失败分析 + 2.26 PoC | 2.26 删除符号 section 后触发同型 `read_1_byte`；原 no-match 是 synthetic `print_symbol` 前置崩溃 |
+| `CVE-2017-14939_nm_symbol_version_analysis.md` | 失败分析 + 2.26 PoC | 2.26 手工删除 `.symtab/.dynsym/.strtab/.dynstr` 后触发同型 `read_1_byte`；程序缺少 ELF section 删除结构变异，故自动 no-match |
 | `CVE-2016-10268_tiffcp_write_analysis.md` | 失败分析 | 4.0.5/4.0.6 缺少 4.0.7 `TIFFWriteEncodedStrip(COMPRESSION_NONE)` shortcut；reference `_tiffWriteProc` 路径不在 target，改判 P/C |
