@@ -50,7 +50,7 @@
 | CVE-2022-44840 | 14 | 0 | 14 | 0 | 2.24–2.36 的 `Section too small`/nslots 检查与 2.38 不同；2.36 已确认还有 CU/TU v1 header 偏移差异；2026-12-09 修复自动 fork 后仍 no-match，原因是替换型变异无法构造 target-aware CU/TU section，属 C+M |
 | CVE-2023-1972 | 4 | 0 | 4 | 0 | 2.35–2.38 的 `.dynamic` 大小/`sh_info` 检查与 2.40 不同 |
 | CVE-2023-3618 | 17 | 0 | 17 | 0 | `Fax3Encode` 存在，但目标在 loadImage/tile 阶段失败 |
-| CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；纯搜索问题 |
+| CVE-2024-34459 | 4 | 0 | 0 | 4 | `xmlHTMLPrintFileContext` 与参考逐字相同，GDB 命中；但 2.9.4 `cur=base+0x24`，reference `cur==base` 到 buffer 末端。崩溃依赖 encoding/parser buffer 状态，属 M+C，不是纯搜索 |
 | CVE-2025-5915 | 4 | 4 | 0 | 0 | 3.4.0–3.5.3 根本没有 RAR filter 解析（`Parsing filters is unsupported`） |
 | CVE-2025-8176 | 22 | 0 | 0 | 22 | `get_histogram` 仍是 `break`；GDB 命中 `quant_fsdither`，属状态/搜索 |
 | CVE-2025-8177 | 6 | 0 | 0 | 6 | `setrow` 代码存在且 4.1.0 GDB 命中；属状态/搜索 |
